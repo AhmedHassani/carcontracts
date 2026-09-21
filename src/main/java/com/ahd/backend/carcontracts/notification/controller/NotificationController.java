@@ -2,7 +2,6 @@ package com.ahd.backend.carcontracts.notification.controller;
 
 import com.ahd.backend.carcontracts.appuser.models.AppUser;
 import com.ahd.backend.carcontracts.appuser.repository.UserRepository;
-import com.ahd.backend.carcontracts.notification.dto.NotificationRequest;
 import com.ahd.backend.carcontracts.notification.dto.NotificationResponse;
 import com.ahd.backend.carcontracts.notification.service.NotificationService;
 import com.ahd.backend.carcontracts.util.Helper;
@@ -18,7 +17,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,16 +44,6 @@ public class NotificationController {
     @GetMapping("/unread-count")
     @PreAuthorize("hasAuthority('GET_NOTIFICATIONS') or hasRole('SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<Long>> getUnreadCount() {
-        NotificationRequest request = new NotificationRequest();
-        request.setTitle("Test Notification");
-        request.setMessage("This is a test message");
-        request.setActionBy("SYSTEM");
-        request.setActionType("NEW_CONTRACT");
-        request.setActionDate(LocalDateTime.now());
-        request.setCompanyId(1001L);
-        request.setTargetUserIds(List.of(4054L));
-        request.setTargetRoles(List.of("EMPLOYEE"));
-        notificationService.sendNotification(request);
         return ResponseEntity.ok(ApiResponse.success(notificationService.getUnreadCount()));
     }
 
@@ -96,6 +84,14 @@ public ResponseEntity<Map<String, Object>> registerFcmToken(@RequestBody Map<Str
             log.info("💾 Saving token for user ID: {}", currentUser.getId());
             log.info("📝 Token preview: {}", token.substring(0, Math.min(token.length(), 50)) + "...");
             
+            // An FCM token belongs to a browser install, not to an account.
+            // Take it away from anyone else so notifications meant for them do
+            // not land on the person using this device now.
+            int detached = userRepository.clearFcmTokenFromOtherUsers(token, currentUser.getId());
+            if (detached > 0) {
+                log.info("Detached this device from {} other account(s)", detached);
+            }
+
             // Save token to user record
             currentUser.setFcmToken(token);
             

@@ -24,12 +24,34 @@ public class AuthController {
        @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
             @Validated @RequestBody AuthRequest req,
-            @RequestHeader(value = "x-device-id", required = false) String deviceId) {
-        
+            @RequestHeader(value = "x-device-id", required = false) String deviceId,
+            @RequestHeader(value = "x-fcm-token", required = false) String fcmToken) {
+
         req.setDeviceId(deviceId);
-        
+        req.setFcmToken(fcmToken);
+
         AuthResponse authResponse = authService.login(req);
         return ResponseEntity.ok(authResponse);
+    }
+
+    /**
+     * Ends the current session and, just as importantly, detaches this device
+     * from the account so push notifications stop being delivered to it.
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<Object> logout(
+            @RequestHeader(value = "Authorization", required = false) String authorization,
+            @RequestHeader(value = "x-fcm-token", required = false) String fcmToken) {
+
+        authService.logout(authorization, fcmToken);
+
+        var response = ApiResponse.builder()
+                .message("Logged out successfully")
+                .code(200)
+                .date(Instant.now())
+                .success(true)
+                .build();
+        return ResponseEntity.ok(response);
     }
   @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(@RequestBody RefreshRequest req) {

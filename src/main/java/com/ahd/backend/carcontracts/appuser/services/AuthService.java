@@ -100,7 +100,10 @@ public AuthResponse login(AuthRequest request) {
             log.info("Blacklisted all old tokens for user: {}", user.getUsername());
         }
         
-        log.info("User '{}' logged in successfully from device: {}", 
+        // Only the device that logged in last may receive push notifications.
+        updateFcmTokenOnLogin(user, request.getFcmToken());
+
+        log.info("User '{}' logged in successfully from device: {}",
                  request.getUsername(), request.getDeviceId());
         
         AuthResponse response = buildAuthResponse(authentication);
@@ -127,6 +130,80 @@ public AuthResponse login(AuthRequest request) {
         throw new ResponseStatusException(UNAUTHORIZED, "Invalid username or password");
     }
 }
+
+    /**
+     * Points the account at the device that just signed in.
+     *
+     * <p>An FCM token belongs to a browser install rather than to an account, so
+     * two things have to happen: the token is taken away from any other account
+     * that still holds it, and the previous token of this account is replaced.
+     * When the device could not produce a token (notifications blocked, or an
+     * unsupported browser) the previous one is dropped anyway - otherwise
+     * notifications would keep going to the device the user just left.
+     */
+    private void updateFcmTokenOnLogin(AppUser user, String fcmToken) {
+        if (fcmToken == null || fcmToken.isBlank()) {
+            if (user.getFcmToken() != null) {
+                userRepository.clearFcmTokenForUser(user.getId());
+                log.info("No FCM token supplied at login, cleared previous device for user '{}'",
+                         user.getUsername());
+            }
+            return;
+        }
+
+        int detached = userRepository.clearFcmTokenFromOtherUsers(fcmToken, user.getId());
+        if (detached > 0) {
+            log.info("Detached this device from {} other account(s)", detached);
+        }
+
+        user.setFcmToken(fcmToken);
+        userRepository.save(user);
+        log.info("FCM token registered for user '{}'", user.getUsername());
+    }
+
+    /**
+     * Ends the active session and detaches the device from the account.
+     */
+    @Transactional
+    public void logout(String authorizationHeader, String fcmToken) {
+        String accessToken = extractBearerToken(authorizationHeader);
+
+        if (accessToken != null) {
+            userSessionRepository.findByAccessToken(accessToken).ifPresent(session -> {
+                userSessionRepository.deactivateAllSessionsForUser(session.getUserId());
+
+                tokenBlacklistService.blacklistToken(
+                        accessToken, jwtTokenProvider.getAccessTokenExpirationMs());
+
+                String refreshToken = session.getRefreshToken();
+                if (refreshToken != null && !refreshToken.isEmpty()) {
+                    tokenBlacklistService.blacklistToken(
+                            refreshToken, jwtTokenProvider.getRefreshTokenExpirationMs());
+                }
+
+                userRepository.clearFcmTokenForUser(session.getUserId());
+                log.info("Session closed and device detached for user id {}", session.getUserId());
+            });
+        }
+
+        // The session row may already be gone (expired token, server restart).
+        // Clearing by token still stops this browser from receiving notifications.
+        if (fcmToken != null && !fcmToken.isBlank()) {
+            userRepository.clearFcmToken(fcmToken);
+        }
+    }
+
+    private String extractBearerToken(String authorizationHeader) {
+        if (authorizationHeader == null || authorizationHeader.isBlank()) {
+            return null;
+        }
+        String header = authorizationHeader.trim();
+        if (header.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            String token = header.substring(7).trim();
+            return token.isEmpty() ? null : token;
+        }
+        return header;
+    }
 
     /**
      * Validate refresh token and re-issue tokens.

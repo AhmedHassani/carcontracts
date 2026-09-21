@@ -1,7 +1,10 @@
 package com.ahd.backend.carcontracts.notification.service;
 
+import com.ahd.backend.carcontracts.appuser.repository.UserRepository;
 import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.messaging.FirebaseMessagingException;
 import com.google.firebase.messaging.Message;
+import com.google.firebase.messaging.MessagingErrorCode;
 import com.google.firebase.messaging.Notification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,26 +16,20 @@ import org.springframework.stereotype.Service;
 public class FCMService {
 
     private final FirebaseMessaging firebaseMessaging;
+    private final UserRepository userRepository;
 
     public void sendNotification(String token, String title, String body) {
-       //log.info("📱 FCM Service: Starting to send notification");
-       //log.info("📱 Token (first 30 chars): {}", token != null ? token.substring(0, Math.min(token.length(), 30)) + "..." : "null");
-       //log.info("📱 Title: {}", title);
-       //log.info("📱 Body: {}", body);
-        
         if (token == null || token.isEmpty()) {
-           //log.warn("⚠️ Cannot send FCM notification: Token is empty");
+            log.debug("Skipping FCM notification: no token for the target user");
             return;
         }
-        
+
         try {
-           //log.info("🔨 Building FCM notification message...");
-            
             Notification notification = Notification.builder()
                     .setTitle(title)
                     .setBody(body)
                     .build();
-            
+
             Message message = Message.builder()
                     .setToken(token)
                     .setNotification(notification)
@@ -41,29 +38,38 @@ public class FCMService {
                     .putData("body", body)
                     .putData("timestamp", String.valueOf(System.currentTimeMillis()))
                     .build();
-            
-           //log.info("📤 Sending message to FCM...");
+
             String response = firebaseMessaging.send(message);
-            
-           //log.info("✅✅✅ SUCCESS! FCM message sent! ✅✅✅");
-           //log.info("📨 Response: {}", response);
-           //log.info("📨 Message ID: {}", response);
-            
+            log.debug("FCM message sent: {}", response);
+
+        } catch (FirebaseMessagingException e) {
+            handleMessagingError(token, e);
         } catch (Exception e) {
-           //log.error("❌❌❌ FAILED to send FCM message! ❌❌❌");
-           //log.error("❌ Error: {}", e.getMessage());
-           //log.error("❌ Error type: {}", e.getClass().getSimpleName());
-            
-            // Check for specific error types
-            if (e.getMessage().contains("Invalid JWT Signature")) {
-               //log.error("🔑 JWT Signature error - Service account key may be invalid");
-            } else if (e.getMessage().contains("Unregistered")) {
-               //log.error("📱 Token is not registered - Device may have uninstalled the app");
-            } else if (e.getMessage().contains("MismatchSenderId")) {
-               //log.error("🏢 Sender ID mismatch - Check Firebase project configuration");
-            }
-            
-           //log.error("❌ Full error details:", e);
+            log.error("Unexpected error while sending FCM notification: {}", e.getMessage(), e);
         }
+    }
+
+    /**
+     * A token stops being deliverable once the browser clears its storage, the
+     * notification permission is revoked, or Firebase rotates it. Firebase keeps
+     * reporting those sends as failures forever unless the dead token is removed,
+     * so drop it here instead of retrying it on every notification.
+     */
+    private void handleMessagingError(String token, FirebaseMessagingException e) {
+        MessagingErrorCode errorCode = e.getMessagingErrorCode();
+
+        if (errorCode == MessagingErrorCode.UNREGISTERED
+                || errorCode == MessagingErrorCode.INVALID_ARGUMENT) {
+            int cleared = userRepository.clearFcmToken(token);
+            log.warn("Dropped stale FCM token ({}), cleared from {} user(s)", errorCode, cleared);
+            return;
+        }
+
+        if (errorCode == MessagingErrorCode.SENDER_ID_MISMATCH) {
+            log.error("FCM sender ID mismatch: the token was issued by a different Firebase project");
+            return;
+        }
+
+        log.error("Failed to send FCM notification ({}): {}", errorCode, e.getMessage());
     }
 }

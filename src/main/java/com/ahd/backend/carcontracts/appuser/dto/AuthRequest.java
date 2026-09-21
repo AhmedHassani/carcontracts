@@ -15,4 +15,6 @@ public class AuthRequest {
     @NotBlank(message = "Password must not be blank")
     private String password;
     private String deviceId;
+    /** FCM registration token of the device performing the login. */
+    private String fcmToken;
 }
