@@ -128,9 +128,10 @@ public class DashboardService {
             // long paidInstallmentsCount = installmentRepository
             //         .countByStatusAndDateRange(InstallmentStatus.PAID, start, end , getCompanyId() );
 
+            // Dates, not date-times: the contract date has no time component.
             BigDecimal paidCashSum = Optional.ofNullable(
                     paymentPlanRepository.summationByStatusAndDateRangeCompleted(
-                             start.atStartOfDay(), end.atTime(LocalTime.MAX), getCompanyId()
+                             start, end, getCompanyId()
                     )
             ).orElse(BigDecimal.ZERO);
             // BigDecimal paidInit = Optional.ofNullable(
