@@ -2,6 +2,7 @@ package com.ahd.backend.carcontracts.audit.event;
 
 import com.ahd.backend.carcontracts.audit.Auditable;
 import com.ahd.backend.carcontracts.audit.dto.AuditEventPayload;
+import com.ahd.backend.carcontracts.audit.util.AuditSanitizer;
 import com.ahd.backend.carcontracts.util.Helper;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.JsonSerializer;
@@ -48,7 +49,8 @@ public class AuditAspect {
         Long companyId = safeCompanyId();
 
         if (auditable.captureArgs()) {
-            params = safeArgs(pjp.getArgs());
+            // never store passwords/tokens or base64 images in the audit log
+            params = AuditSanitizer.sanitize(safeArgs(pjp.getArgs()));
         }
 
         Object value = null;
@@ -56,7 +58,7 @@ public class AuditAspect {
             value = pjp.proceed();
             success = true;
             if (auditable.captureResult()) {
-                result = safeJson(value);
+                result = AuditSanitizer.sanitize(safeJson(value));
             }
             return value;
         } catch (Throwable t) {
