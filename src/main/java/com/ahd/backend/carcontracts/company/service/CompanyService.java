@@ -534,7 +534,10 @@ private AppUser updateOwnerUser(Company company, UpdateCompanyRequest req) {
         req.username().ifPresent(appUser::setUsername);
         req.fullName().ifPresent(appUser::setFullName);
         req.phone().ifPresent(appUser::setPhone);
-        req.password().ifPresent(appUser::setPassword);
+        // always store a BCrypt hash, never the raw password; ignore blank values
+        req.password()
+                .filter(p -> !p.isBlank())
+                .ifPresent(p -> appUser.setPassword(passwordEncoder.encode(p)));
         authService.updateUser(appUser);
         
         StringBuilder changes = new StringBuilder();
