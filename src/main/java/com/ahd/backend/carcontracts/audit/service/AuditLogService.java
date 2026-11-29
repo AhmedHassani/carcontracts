@@ -45,15 +45,17 @@ public class AuditLogService {
         }
 
 
-        return logs.map(log -> {
-            String username = null;
-            if (log.getUserId() != null) {
-                username = appUserRepository.findById(log.getUserId())
-                        .map(AppUser::getUsername)
-                        .orElse(null);
-            }
-            return AuditLogResponseDTO.fromEntity(log, username);
-        });
+        // one query for all usernames on the page (was one query per row)
+        java.util.Set<Long> userIds = logs.getContent().stream()
+                .map(AuditLog::getUserId)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        java.util.Map<Long, String> usernames = new java.util.HashMap<>();
+        if (!userIds.isEmpty()) {
+            appUserRepository.findAllById(userIds).forEach(u -> usernames.put(u.getId(), u.getUsername()));
+        }
+        return logs.map(log -> AuditLogResponseDTO.fromEntity(
+                log, log.getUserId() == null ? null : usernames.get(log.getUserId())));
     }
 
     public Long getCompanyId() {

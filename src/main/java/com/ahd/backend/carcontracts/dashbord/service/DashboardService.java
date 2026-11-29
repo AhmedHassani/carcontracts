@@ -112,6 +112,7 @@ public class DashboardService {
 
 
         Map<String, Map<String, Long>> stats = new LinkedHashMap<>();
+        Long companyId = getCompanyId(); // resolve once instead of 12 times
 
         for (Map.Entry<String, LocalDate[]> entry : periods.entrySet()) {
             String periodName = entry.getKey();
@@ -122,16 +123,16 @@ public class DashboardService {
 
 
             long totalCurrentCars = carRepository
-                    .countByCompanyIdAndStatusAndCreatedAtBetween( getCompanyId() ,"Paid", "Active" ,start.atStartOfDay(), end.atTime(LocalTime.MAX)  );
+                    .countByCompanyIdAndStatusAndCreatedAtBetween( companyId ,"Paid", "Active" ,start.atStartOfDay(), end.atTime(LocalTime.MAX)  );
             long totalprevCars = carRepository
-                    .countByCompanyIdAndStatusAndCreatedAtBetween( getCompanyId() ,"Paid", "Active" ,startPrev.atStartOfDay(), endPrev.atTime(LocalTime.MAX)  );
+                    .countByCompanyIdAndStatusAndCreatedAtBetween( companyId ,"Paid", "Active" ,startPrev.atStartOfDay(), endPrev.atTime(LocalTime.MAX)  );
             // long paidInstallmentsCount = installmentRepository
             //         .countByStatusAndDateRange(InstallmentStatus.PAID, start, end , getCompanyId() );
 
             // Dates, not date-times: the contract date has no time component.
             BigDecimal paidCashSum = Optional.ofNullable(
                     paymentPlanRepository.summationByStatusAndDateRangeCompleted(
-                             start, end, getCompanyId()
+                             start, end, companyId
                     )
             ).orElse(BigDecimal.ZERO);
             // BigDecimal paidInit = Optional.ofNullable(
@@ -171,22 +172,8 @@ public Map<LocalDate, Long> getInstallmentsDaily(LocalDate start, LocalDate end)
         result.merge(day, amount, Long::sum);
     }
     
-    // Add car prices sum for each day
-    LocalDate currentDate = start;
-    while (!currentDate.isAfter(end)) {
-        LocalDateTime startOfDay = currentDate.atStartOfDay();
-        LocalDateTime endOfDay = currentDate.plusDays(1).atStartOfDay();
-        
-        Long carPriceSum = carRepository.sumCarPriceByCompanyIdAndCreatedAtBetween(
-            companyId, startOfDay, endOfDay
-        );
-        
-        if (carPriceSum != null && carPriceSum > 0) {
-            result.merge(currentDate, carPriceSum, Long::sum);
-        }
-        
-        currentDate = currentDate.plusDays(1);
-    }
+    // Add car prices per day (one grouped query; this used to run one query per day)
+    sumCarPricesByDay(companyId, start, end).forEach((day, sum) -> result.merge(day, sum, Long::sum));
     
     // Sort by date
     return new TreeMap<>(result);
@@ -210,32 +197,15 @@ public Map<String, BigDecimal> getInstallmentsMonthly(LocalDate start, LocalDate
         result.merge(month, amount, BigDecimal::add);
     }
     
-    // Add car prices sum for each month in range
-    LocalDate currentDate = start;
-    while (!currentDate.isAfter(end)) {
-        // Get first day of current month
-        LocalDate startOfMonth = currentDate.withDayOfMonth(1);
-        // Get last day of current month
-        LocalDate endOfMonth = currentDate.withDayOfMonth(currentDate.lengthOfMonth());
-        
-        // Only process if this month is within our range
+    // Add car prices per month: same grouped query, only months fully inside the range (as before)
+    sumCarPricesByDay(companyId, start, end).forEach((day, sum) -> {
+        LocalDate startOfMonth = day.withDayOfMonth(1);
+        LocalDate endOfMonth = day.withDayOfMonth(day.lengthOfMonth());
         if (!startOfMonth.isBefore(start) && !endOfMonth.isAfter(end)) {
-            LocalDateTime startOfMonthDateTime = startOfMonth.atStartOfDay();
-            LocalDateTime endOfMonthDateTime = endOfMonth.plusDays(1).atStartOfDay();
-            
-            Long carPriceSum = carRepository.sumCarPriceByCompanyIdAndCreatedAtBetween(
-                companyId, startOfMonthDateTime, endOfMonthDateTime
-            );
-            
-            if (carPriceSum != null && carPriceSum > 0) {
-                String monthKey = startOfMonth.getYear() + "-" + String.format("%02d", startOfMonth.getMonthValue());
-                result.merge(monthKey, BigDecimal.valueOf(carPriceSum), BigDecimal::add);
-            }
+            String monthKey = startOfMonth.getYear() + "-" + String.format("%02d", startOfMonth.getMonthValue());
+            result.merge(monthKey, BigDecimal.valueOf(sum), BigDecimal::add);
         }
-        
-        // Move to next month
-        currentDate = currentDate.plusMonths(1);
-    }
+    });
     
     // Sort by month (TreeMap will sort string keys naturally)
     return new TreeMap<>(result);
@@ -255,6 +225,18 @@ public Map<String, BigDecimal> getInstallmentsMonthly(LocalDate start, LocalDate
             result.put((String) row[0], ((Number) row[1]).longValue());
         }
         return result;
+    }
+
+    /** Sold-car prices summed per paid day for [start, end] in a single query (positive sums only). */
+    private Map<LocalDate, Long> sumCarPricesByDay(Long companyId, LocalDate start, LocalDate end) {
+        Map<LocalDate, Long> out = new java.util.HashMap<>();
+        for (Object[] row : carRepository.sumCarPriceByPaidDay(
+                companyId, start.atStartOfDay(), end.plusDays(1).atStartOfDay())) {
+            if (row[0] == null || row[1] == null) continue;
+            long sum = ((Number) row[1]).longValue();
+            if (sum > 0) out.merge((LocalDate) row[0], sum, Long::sum);
+        }
+        return out;
     }
 
     public Long getCompanyId (){

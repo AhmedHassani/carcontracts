@@ -58,6 +58,19 @@ Long sumCarPriceByCompanyIdAndCreatedAtBetween(@Param("companyId") Long companyI
                                                @Param("start") LocalDateTime start,
                                                @Param("end") LocalDateTime end);
 
+ /** Same as sumCarPriceByCompanyIdAndCreatedAtBetween, grouped by paid day in one query (was one query per day). */
+ @Query("""
+    SELECT CAST(c.paidAt AS LocalDate), SUM(CAST(c.carPrice AS long))
+    FROM Car c
+    WHERE c.companyId = :companyId
+      AND c.status != 'Pending'
+      AND c.paidAt >= :start AND c.paidAt < :end
+    GROUP BY CAST(c.paidAt AS LocalDate)
+    """)
+ List<Object[]> sumCarPriceByPaidDay(@Param("companyId") Long companyId,
+                                     @Param("start") LocalDateTime start,
+                                     @Param("end") LocalDateTime end);
+
 List<Car> findByDeletedFalse();
 
  @Query("SELECT c FROM Car c WHERE c.deleted = false " +

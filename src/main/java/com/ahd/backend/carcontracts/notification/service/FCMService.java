@@ -18,6 +18,7 @@ public class FCMService {
     private final FirebaseMessaging firebaseMessaging;
     private final UserRepository userRepository;
 
+    @org.springframework.scheduling.annotation.Async("fcmExecutor")
     public void sendNotification(String token, String title, String body) {
         if (token == null || token.isEmpty()) {
             log.debug("Skipping FCM notification: no token for the target user");

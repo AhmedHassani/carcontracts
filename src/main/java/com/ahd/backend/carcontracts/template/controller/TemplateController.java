@@ -17,6 +17,19 @@ import java.util.List;
 public class TemplateController {
 
     private final TemplateService templateService;
+    private final com.ahd.backend.carcontracts.r2.R2FileStorageService r2FileStorageService;
+    private final com.ahd.backend.carcontracts.r2.R2UrlService r2UrlService;
+
+    /**
+     * Upload an image used in a template (logo, stamp, background) to R2 and return its public URL.
+     * Templates store the URL instead of a base64 copy of the image.
+     */
+    @PostMapping(value = "/images", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('COMPANY')")
+    public java.util.Map<String, String> uploadImage(@RequestPart("file") MultipartFile file) {
+        String key = r2FileStorageService.upload(file);
+        return java.util.Map.of("url", r2UrlService.getImageUrl(key));
+    }
 
     @PostMapping
     public TemplateDTO create(@RequestBody TemplateDTO dto) {
