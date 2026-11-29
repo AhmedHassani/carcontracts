@@ -34,6 +34,7 @@ public class AppUser implements UserDetails {
     @Column(nullable = false)
     @NotBlank(message = "Password is required")
     @Size(min = 8, max = 100, message = "Password must be between 8 and 100 characters")
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     @NotBlank(message = "Email is required")
@@ -106,6 +107,7 @@ public class AppUser implements UserDetails {
         return true;
     }
     @Column(name = "fcm_token", length = 500)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
     private String fcmToken;
 }
 

@@ -134,23 +134,30 @@ public class RoleService {
     }
     @Auditable(operation = "تحديث صلاحيات للشركة", captureArgs = true, captureResult = true)
     public Role update(Long id, Role r) {
-        if(!getCompanyId(r.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + r.getCompany().getId());
-        }
         Role existing = roleRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Role not found"));
+        // check the company of the stored role, not the one sent in the request body
+        assertRoleInCurrentCompany(existing);
         existing.setName(r.getName());
         existing.setPermissions(r.getPermissions());
         return roleRepository.save(existing);
     }
     @Auditable(operation = "حذف صلاحيات من الشركة", captureArgs = true, captureResult = true)
     public void delete(Long id) {
-        Role role = roleRepository.getById(id);
-
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        Role role = roleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + id));
+        assertRoleInCurrentCompany(role);
         roleRepository.deleteById(id); }
+
+    /** Super admin: any role. Company users: only non-system roles that belong to their own company. */
+    private void assertRoleInCurrentCompany(Role role) {
+        long current = helper.getCurrentCompanyId(); // 0 = super admin
+        if (current == 0) return;
+        if (role.getCompany() == null || role.getRoleType() == RoleType.SYSTEM
+                || role.getCompany().getId() != current) {
+            throw new ResourceNotFoundException("Role not found: " + role.getId());
+        }
+    }
 
 
     private RoleDTO convertToDTO(Role role) {

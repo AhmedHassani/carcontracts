@@ -11,6 +11,8 @@ import com.ahd.backend.carcontracts.appuser.repository.UserStatsProjection;
 import com.ahd.backend.carcontracts.audit.Auditable;
 import com.ahd.backend.carcontracts.company.model.Company;
 import com.ahd.backend.carcontracts.company.model.CompanyUser;
+import com.ahd.backend.carcontracts.company.enums.CompanyUserRole;
+import com.ahd.backend.carcontracts.appuser.models.RoleType;
 import com.ahd.backend.carcontracts.company.repository.CompanyUserRepository;
 import com.ahd.backend.carcontracts.exception.ResourceNotFoundException;
 import com.ahd.backend.carcontracts.util.Helper;
@@ -145,6 +147,7 @@ public class UserService {
     public void removeRoleFromUser(Long userId) {
         AppUser user = userRepository.findById(userId)
                 .orElseThrow(() -> new EntityNotFoundException("User not found: " + userId));
+        assertCanManageUserRoles(userId);
         user.getRoles().clear();
         userRepository.save(user);
     }
@@ -156,9 +159,8 @@ public class UserService {
 
         Role role = roleRepo.findById(roleId)
                 .orElseThrow(() -> new EntityNotFoundException("Role not found: " + roleId));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertCanManageUserRoles(userId);
+        assertAssignableRole(role);
         user.getRoles().clear();
         user.getRoles().add(role);
         userRepository.save(user);
@@ -175,6 +177,9 @@ public class UserService {
 
         Role role = roleRepo.findById(roleId)
                 .orElseThrow(() -> new EntityNotFoundException("Role not found: " + roleId));
+        // previously no check at all: a company account could grant itself ROLE_SUPER_ADMIN
+        assertCanManageUserRoles(userId);
+        assertAssignableRole(role);
 
         if (user.getRoles() == null) {
             user.setRoles(new HashSet<>());
@@ -186,6 +191,27 @@ public class UserService {
         user.getRoles().add(role);
         userRepository.save(user);
     }
+    /** Super admin: anyone. Company users: only employees of their own company, never the owner. */
+    private void assertCanManageUserRoles(Long userId) {
+        long current = helper.getCurrentCompanyId(); // 0 = super admin
+        if (current == 0) return;
+        CompanyUser cu = companyUserRepository.findByCompanyIdAndUserId(current, userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
+        if (cu.getRole() == CompanyUserRole.OWNER) {
+            throw new ResponseStatusException(FORBIDDEN, "The company owner's roles cannot be changed");
+        }
+    }
+
+    /** Super admin: any role. Company users: only non-system roles of their own company. */
+    private void assertAssignableRole(Role role) {
+        long current = helper.getCurrentCompanyId();
+        if (current == 0) return;
+        if (role.getCompany() == null || role.getRoleType() == RoleType.SYSTEM
+                || role.getCompany().getId() != current) {
+            throw new ResourceNotFoundException("Role not found: " + role.getId());
+        }
+    }
+
     public Boolean getCompanyId (Long companyId){
         if(companyId == helper.getCurrentCompanyId() ){
             return true;

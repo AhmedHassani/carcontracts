@@ -38,9 +38,7 @@ public class RolePermissionService {
     public RolePermissionDTO getRolePermissions(Long roleId) {
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found with id: " + roleId));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         List<Permission> allPermissions = permissionRepository.findAll();
         Set<Long> rolePermissionIds = role.getPermissions().stream()
                 .map(Permission::getId)
@@ -73,14 +71,13 @@ public class RolePermissionService {
     public RolePermissionDTO togglePermission(Long roleId, Long permissionId) {
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found with id: " + roleId));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         Permission permission = permissionRepository.findById(permissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Permission not found with id: " + permissionId));
         if (role.getPermissions().contains(permission)) {
             role.getPermissions().remove(permission);
         } else {
+            validatePermissionLinkAccess(helper.getCurrentUser(), role, permission);
             role.getPermissions().add(permission);
         }
         roleRepository.save(role);
@@ -92,11 +89,13 @@ public class RolePermissionService {
     public RolePermissionDTO toggleAllPermissions(Long roleId, boolean enableAll) {
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found with id: " + roleId));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         if (enableAll) {
-            List<Permission> allPermissions = permissionRepository.findAll();
+            AppUser currentUser = helper.getCurrentUser();
+            boolean systemAllowed = isSuperAdmin(currentUser) && role.getRoleType() != RoleType.COMPANY_SPECIFIC;
+            List<Permission> allPermissions = permissionRepository.findAll().stream()
+                    .filter(p -> systemAllowed || !p.isSystemOnly())
+                    .collect(Collectors.toList());
             role.getPermissions().clear();
             role.getPermissions().addAll(allPermissions);
         } else {
@@ -114,9 +113,7 @@ public class RolePermissionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Permission not found"));
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         validatePermissionLinkAccess(currentUser, role, permission);
         if (role.getPermissions().contains(permission)) {
             return buildRolePermissionResponse(role, "Permission already linked");
@@ -135,9 +132,7 @@ public class RolePermissionService {
         AppUser currentUser = helper.getCurrentUser();
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         List<Permission> permissions = permissionRepository.findByIdIn(permissionIds);
         if (permissions.size() != permissionIds.size()) {
             throw new BadRequestException("Some permission IDs are invalid");
@@ -165,9 +160,7 @@ public class RolePermissionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Permission not found"));
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         if (!role.getPermissions().contains(permission)) {
             return buildRolePermissionResponse(role, "Permission was not linked");
         }
@@ -185,9 +178,7 @@ public class RolePermissionService {
         AppUser currentUser = helper.getCurrentUser();
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         List<Permission> permissions = permissionRepository.findByIdIn(permissionIds);
         int removedCount = 0;
         for (Permission permission : permissions) {
@@ -206,9 +197,7 @@ public class RolePermissionService {
         AppUser currentUser = helper.getCurrentUser();
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         role.getPermissions().clear();
         if (permissionIds != null && !permissionIds.isEmpty()) {
             List<Permission> permissions = permissionRepository.findByIdIn(permissionIds);
@@ -230,9 +219,7 @@ public class RolePermissionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Permission not found"));
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
-        if(!getCompanyId(role.getCompany().getId())){
-            throw new ResourceNotFoundException("Company authorization not found: " + role.getCompany().getId());
-        }
+        assertRoleInCurrentCompany(role);
         validatePermissionLinkAccess(currentUser, role, permission);
         boolean added;
         if (role.getPermissions().contains(permission)) {
@@ -258,6 +245,7 @@ public class RolePermissionService {
     public boolean roleHasPermission(Long roleId, Long permissionId) {
         Role role = roleRepository.findById(roleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Role not found"));
+        assertRoleInCurrentCompany(role);
         Permission permission = permissionRepository.findById(permissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Permission not found"));
         return role.getPermissions().contains(permission);
@@ -321,6 +309,16 @@ public class RolePermissionService {
                 .totalPermissions(permissions.size())
                 .message(message)
                 .build();
+    }
+
+    /** Super admin: any role. Company users: only non-system roles of their own company. */
+    private void assertRoleInCurrentCompany(Role role) {
+        long current = helper.getCurrentCompanyId(); // 0 = super admin
+        if (current == 0) return;
+        if (role.getCompany() == null || role.getRoleType() == RoleType.SYSTEM
+                || role.getCompany().getId() != current) {
+            throw new ResourceNotFoundException("Role not found: " + role.getId());
+        }
     }
 
     public Boolean getCompanyId (Long companyId){

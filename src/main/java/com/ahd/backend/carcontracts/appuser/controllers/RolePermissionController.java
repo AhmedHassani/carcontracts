@@ -14,7 +14,8 @@ import java.util.List;
 @RestController
 @RequestMapping("${application.api.base-path}/permissions")
 @RequiredArgsConstructor
-@CrossOrigin
+// previously most endpoints were open to any logged-in employee (who could grant their own role everything)
+@PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('COMPANY')")
 public class RolePermissionController {
     private final RolePermissionService rolePermissionService;
 

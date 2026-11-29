@@ -79,9 +79,9 @@ public class AuthorizationService {
         if (r.getAuthorizationNumber() == null) {
             r.setAuthorizationNumber(maxAuthorizationNumber != null ? maxAuthorizationNumber + 1 : 1);
         }
-        Person buyer = personRepository.findById(r.getBuyerId())
+        Person buyer = personRepository.findByIdAndCompanyId(r.getBuyerId(), getCompanyId())
                 .orElseThrow(() -> new EntityNotFoundException("Buyer not found: " + r.getBuyerId()));
-        Car car = carRepository.findById(r.getCarId())
+        Car car = carRepository.findByIdAndCompanyIdAndDeletedFalse(r.getCarId(), getCompanyId())
                 .orElseThrow(() -> new EntityNotFoundException("Car not found: " + r.getCarId()));
         Authorization entity = AuthorizationMapper.fromUpsertRequest(r, buyer, car);
         entity.setCompanyId(getCompanyId());
@@ -106,9 +106,9 @@ public class AuthorizationService {
                 && authorizationRepository.existsByAuthorizationNumberAndCompanyId(r.getAuthorizationNumber(), getCompanyId())) {
             throw new IllegalArgumentException("authorizationNumber already exists");
         }
-        Person buyer = personRepository.findById(r.getBuyerId())
+        Person buyer = personRepository.findByIdAndCompanyId(r.getBuyerId(), getCompanyId())
                 .orElseThrow(() -> new EntityNotFoundException("Buyer not found: " + r.getBuyerId()));
-        Car car = carRepository.findById(r.getCarId())
+        Car car = carRepository.findByIdAndCompanyIdAndDeletedFalse(r.getCarId(), getCompanyId())
                 .orElseThrow(() -> new EntityNotFoundException("Car not found: " + r.getCarId()));
         AuthorizationMapper.update(entity, r, buyer, car);
         Authorization savedEntity = authorizationRepository.save(entity);
@@ -156,7 +156,7 @@ public AuthorizationResponse updateIsChange(AuthorizationUpdateRequest r) {
     String oldBuyerName = entity.getBuyer() != null ? getPersonName(entity.getBuyer()) : "غير محدد";
     
     // Get new buyer
-    Person newBuyer = personRepository.findById(r.getNewBuyerId())
+    Person newBuyer = personRepository.findByIdAndCompanyId(r.getNewBuyerId(), getCompanyId())
             .orElseThrow(() -> new EntityNotFoundException("New buyer not found: " + r.getNewBuyerId()));
     String newBuyerName = getPersonName(newBuyer);
     

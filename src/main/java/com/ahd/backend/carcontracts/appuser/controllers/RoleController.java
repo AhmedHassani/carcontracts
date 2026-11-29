@@ -26,16 +26,19 @@ public class RoleController {
     private final UserService userServ;
 
     @GetMapping(value = {"/",""})
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // lists every role in the system
     public List<Role> list() {
         return svc.findAll();
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // raw role creation (companies use /company/{id})
     public Role create(@RequestBody Role r) {
         return svc.create(r);
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public Role update(@PathVariable Long id, @RequestBody Role r) {
         return svc.update(id, r);
     }

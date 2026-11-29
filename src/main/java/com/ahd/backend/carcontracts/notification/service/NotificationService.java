@@ -142,6 +142,18 @@ public class NotificationService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Notification not found with id: " + notificationId
                 ));
+        // only the recipient (or someone in the notification's company) may mark it as read
+        AppUser user = helper.getCurrentUser();
+        boolean isSuperAdmin = user.getRoles().stream().anyMatch(r -> "ROLE_SUPER_ADMIN".equals(r.getName()));
+        if (!isSuperAdmin) {
+            boolean ownsIt = notification.getTargetUserId() != null
+                    ? notification.getTargetUserId().equals(user.getId())
+                    : notification.getCompanyId() != null
+                      && notification.getCompanyId().equals(helper.getCurrentCompanyId());
+            if (!ownsIt) {
+                throw new ResourceNotFoundException("Notification not found with id: " + notificationId);
+            }
+        }
         notification.setRead(true);
     }
 

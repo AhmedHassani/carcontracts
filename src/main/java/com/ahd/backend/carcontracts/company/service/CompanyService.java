@@ -125,7 +125,7 @@ public class CompanyService {
         
         return companyMapper.toResponse(
                 savedCompany,
-                request.companyPassword(),
+                null, // never return the password
                 request.companyUsername(),
                 request.companyEmail()
         );
@@ -149,6 +149,10 @@ public class CompanyService {
      * جلب شركة بحسب المعرّف
      * -------------------------------------------------- */
     public CompanyResponse getCompanyById(Long id) {
+        long current = helper.getCurrentCompanyId(); // 0 = super admin
+        if (current != 0 && !id.equals(current)) {
+            throw new ResourceNotFoundException("Company not found: " + id);
+        }
         Company company = companyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Company not found: " + id));
         return mapToDto(company);
@@ -216,17 +220,11 @@ public CompanyResponse updateCompany(Long companyId, UpdateCompanyRequest reques
         notificationSender.notifyCompanyOperation(statusContext);
     }
 
-    // Get the password to return (either the new one or the existing one)
-    String passwordToReturn = request.companyPassword()
-            .orElseGet(() -> companyUserRepository.findByCompanyAndRole(company, CompanyUserRole.OWNER)
-                    .map(CompanyUser::getUser)
-                    .map(AppUser::getPassword)
-                    .orElse(null));
-
+    // never return the password or its hash
     return companyMapper.toResponse(
             saved,
+            null,
             request.companyUsername().orElse(null),
-            passwordToReturn,
             request.companyEmail().orElse(null)
     );
 }

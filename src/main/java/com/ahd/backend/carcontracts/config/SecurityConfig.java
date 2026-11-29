@@ -65,13 +65,17 @@ public class SecurityConfig {
         return http.build();
     }
 
+    // browsers on other sites may no longer call the API; native apps send no Origin and are unaffected
+    @org.springframework.beans.factory.annotation.Value("${cors.allowed-origins:https://iqcaradmin.com,https://www.iqcaradmin.com,https://devroot.online,http://localhost:[*],http://127.0.0.1:[*]}")
+    private List<String> allowedOrigins;
+
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("*"));   // wildcard origins
+        config.setAllowedOriginPatterns(allowedOrigins);
         config.setAllowedMethods(List.of("GET","POST","PUT","DELETE","PATCH","OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
-        config.setAllowCredentials(false);               // must be false to use "*"
+        config.setAllowCredentials(false);               // auth is a Bearer header, no cookies
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

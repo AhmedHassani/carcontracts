@@ -2,6 +2,7 @@ package com.ahd.backend.carcontracts.contract.service;
 
 import com.ahd.backend.carcontracts.audit.Auditable;
 import com.ahd.backend.carcontracts.car.model.Car;
+import com.ahd.backend.carcontracts.exception.ResourceNotFoundException;
 import com.ahd.backend.carcontracts.car.repository.CarRepository;
 import com.ahd.backend.carcontracts.contract.dto.*;
 import com.ahd.backend.carcontracts.contract.mapper.ContractMapper;
@@ -45,15 +46,19 @@ public class ContractService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Auditable(operation = "اضافة عقد", captureArgs = true, captureResult = true)
     public ContractResponse addContract(ContractRequest request) {
-        Person seller = personRepo.getReferenceById(request.getSellerId());
-        Person buyer = personRepo.getReferenceById(request.getBuyerId());
-        Car car = carRepo.getReferenceById(request.getCarId());
-        
+        // every referenced record must belong to the caller's company
+        Long cid = getCompanyId();
+        Person seller = companyPerson(request.getSellerId(), cid, "Seller");
+        Person buyer = companyPerson(request.getBuyerId(), cid, "Buyer");
+        Car car = carRepo.findByIdAndCompanyIdAndDeletedFalse(request.getCarId(), cid)
+                .orElseThrow(() -> new ResourceNotFoundException("Car not found: " + request.getCarId()));
+
         if (Objects.equals(seller.getId(), buyer.getId())) {
             throw new IllegalArgumentException("you can't make the buyer and the seller be the same person");
         }
 
-        PaymentPlan paymentPlan = planRepo.getReferenceById(request.getPaymentId());
+        PaymentPlan paymentPlan = planRepo.findByIdAndCompanyId(request.getPaymentId(), cid)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment plan not found: " + request.getPaymentId()));
         
         if (paymentPlan.getPaymentType() == PaymentType.CASH) {
             car.setStatus("Paid");
@@ -69,12 +74,12 @@ public class ContractService {
         
         Person guarantor = null;
         if (request.getGuarantorId() != null) {
-            guarantor = personRepo.getReferenceById(request.getGuarantorId());
+            guarantor = companyPerson(request.getGuarantorId(), cid, "Guarantor");
         }
         
         Person possessor = null;
         if (request.getPossessorId() != null) {
-            possessor = personRepo.getReferenceById(request.getPossessorId());
+            possessor = companyPerson(request.getPossessorId(), cid, "Possessor");
         } else {
             possessor = buyer;
         }
@@ -272,5 +277,10 @@ public class ContractService {
 
     public Long getCompanyId() {
         return helper.getCurrentCompanyId();
+    }
+
+    private Person companyPerson(Long id, Long companyId, String what) {
+        return personRepo.findByIdAndCompanyId(id, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(what + " not found: " + id));
     }
 }

@@ -34,6 +34,12 @@ public class GlobalExceptionHandler {
 
     /* ─────────── 404 / 400 ─────────── */
 
+    // @PreAuthorize failures used to fall through to the generic 500 handler
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccessDenied(Exception ex) {
+        return buildResponse(HttpStatus.FORBIDDEN, "ليس لديك صلاحية للقيام بهذه العملية", null);
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleNotFound(ResourceNotFoundException ex) {
         return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), null);

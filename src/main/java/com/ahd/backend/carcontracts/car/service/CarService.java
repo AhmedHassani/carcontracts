@@ -89,7 +89,7 @@ public class CarService {
             && !"null".equalsIgnoreCase(dto.getCurrentPossessorId())) {
             try {
                 Long possessorId = Long.valueOf(dto.getCurrentPossessorId());
-                Person possessor = personRepository.findById(possessorId)
+                Person possessor = personRepository.findByIdAndCompanyId(possessorId, helper.getCurrentCompanyId())
                     .orElseThrow(() -> new ResourceNotFoundException("Person not found with id: " + possessorId));
                 car.setCurrentPossessor(possessor);
             } catch (NumberFormatException e) {
@@ -166,7 +166,7 @@ public CarResponseDTO updateCar(Long id, UpdateCarRequestDTO patch) {
     // Check if the field was explicitly included in the request (even if null)
     if (patch.getCurrentPossessorId() != null) {
         // Set to a specific person
-        Person possessor = personRepository.findById(patch.getCurrentPossessorId())
+        Person possessor = personRepository.findByIdAndCompanyId(patch.getCurrentPossessorId(), helper.getCurrentCompanyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Person not found with id: " + patch.getCurrentPossessorId()));
         car.setCurrentPossessor(possessor);
     } else if (patch.hasAnyField() && patch.getCurrentPossessorId() == null) {
