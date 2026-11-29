@@ -32,4 +32,11 @@ public class ContractRequest {
     private Long possessorId;
     private boolean onus ; 
     private String description;
+
+    /**
+     * Optional: create the payment plan together with the contract in one transaction
+     * (used instead of paymentId; if anything fails nothing is saved).
+     */
+    @jakarta.validation.Valid
+    private com.ahd.backend.carcontracts.payment.dto.PaymentPlanRequest payment;
 }

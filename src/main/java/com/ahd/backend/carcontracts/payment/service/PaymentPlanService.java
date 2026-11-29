@@ -105,8 +105,11 @@ public class PaymentPlanService {
      * Get overdue installments and send notification
      */
     public List<InstallmentResponse> getOverdueInstallments() {
-        List<Installment> overdueInstallments = installmentRepository.findOverdueInstallmentsByCompanyId(
-                LocalDate.now(), InstallmentStatus.PENDING, getCompanyId());
+        // PENDING only missed installments already marked OVERDUE or partially paid
+        List<Installment> overdueInstallments = installmentRepository.findOverdueByStatuses(
+                LocalDate.now(),
+                List.of(InstallmentStatus.PENDING, InstallmentStatus.OVERDUE, InstallmentStatus.PARTIALLY_PAID),
+                getCompanyId());
         
         // Send notification if there are overdue installments
         if (overdueInstallments != null && !overdueInstallments.isEmpty()) {
@@ -176,7 +179,11 @@ public class PaymentPlanService {
         
         installment.setNote(request.getNote());
         installment.setDueDate(request.getDueDate());
-        installment.setStatus(InstallmentStatus.OVERDUE);
+        // postponing used to mark the installment OVERDUE even when moved into the future
+        if (installment.getStatus() != InstallmentStatus.PARTIALLY_PAID) {
+            boolean stillLate = request.getDueDate() != null && request.getDueDate().isBefore(LocalDate.now());
+            installment.setStatus(stillLate ? InstallmentStatus.OVERDUE : InstallmentStatus.PENDING);
+        }
         installmentRepository.save(installment);
         
         // Send notification for date update
@@ -244,9 +251,12 @@ public class PaymentPlanService {
             throw new IllegalStateException("Installment amount is not set");
         }
 
-        if (paidAmount.compareTo(currentRemainingAmount) > 0 && 
-            installment.getStatus() == InstallmentStatus.PARTIALLY_PAID) {
-            throw new IllegalStateException("The amount is more than the remaining installment amount");
+        // was only checked for PARTIALLY_PAID: overpaying a fresh installment left a negative
+        // remaining amount and the plan could never complete
+        if (paidAmount.compareTo(currentRemainingAmount) > 0) {
+            throw new com.ahd.backend.carcontracts.exception.BadRequestException(
+                    "المبلغ المدفوع (" + paidAmount.toPlainString() + ") أكبر من المتبقي من القسط ("
+                            + currentRemainingAmount.toPlainString() + ")");
         }
 
         // Calculate new remaining amount

@@ -36,6 +36,10 @@ public class LatePaymentJob {
         LocalDate today = LocalDate.now();
         
         try {
+            // the job only counted before; installments never became OVERDUE
+            int marked = installmentRepo.markOverdue(today, InstallmentStatus.PENDING, InstallmentStatus.OVERDUE);
+            log.info("Marked {} installments as OVERDUE", marked);
+
             List<Object[]> results = installmentRepo.countOverdueInstallmentsByCompany(
                     today,
                     List.of(InstallmentStatus.PAID, InstallmentStatus.CANCELLED));

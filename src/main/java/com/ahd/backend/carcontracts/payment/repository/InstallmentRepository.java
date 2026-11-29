@@ -32,6 +32,19 @@ public interface InstallmentRepository extends JpaRepository<Installment, Long> 
                                               @Param("status") InstallmentStatus status,
                                                          @Param("companyId") Long companyId);
 
+    /** Unpaid installments past their due date, whatever their unpaid status is. */
+    @Query("SELECT i FROM Installment i WHERE i.dueDate < :date AND i.status IN (:statuses) AND i.companyId = :companyId")
+    List<Installment> findOverdueByStatuses(@Param("date") LocalDate date,
+                                            @Param("statuses") List<InstallmentStatus> statuses,
+                                            @Param("companyId") Long companyId);
+
+    /** Nightly: untouched installments past their due date become OVERDUE (partially paid ones keep their status). */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Installment i SET i.status = :overdue WHERE i.status = :pending AND i.dueDate < :date")
+    int markOverdue(@Param("date") LocalDate date,
+                    @Param("pending") InstallmentStatus pending,
+                    @Param("overdue") InstallmentStatus overdue);
+
     @Query("""
     SELECT COALESCE(SUM(i.amount), 0) 
     FROM Installment i 

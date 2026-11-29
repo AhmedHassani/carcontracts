@@ -208,13 +208,15 @@ public AuthResponse login(AuthRequest request) {
     /**
      * Validate refresh token and re-issue tokens.
      */
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse refresh(RefreshRequest request) {
-        if(!isCompanyActive()){
-            throw new ResponseStatusException(BAD_REQUEST, "Company expire or deleted");
-        }
-        
+        // No isCompanyActive() here: it needs an authenticated request, but refresh is called
+        // exactly when the access token has expired. buildAuthResponse checks the company of
+        // the user named in the refresh token instead.
         String refreshToken = request.getRefreshToken();
+        if (refreshToken == null || tokenBlacklistService.isBlacklisted(refreshToken)) {
+            throw new ResponseStatusException(UNAUTHORIZED, "Session expired. Please login again");
+        }
         if (!jwtTokenProvider.validateRefreshToken(refreshToken)) {
             log.warn("Invalid refresh token provided");
             throw new ResponseStatusException(UNAUTHORIZED, "Invalid refresh token");
@@ -233,7 +235,24 @@ public AuthResponse login(AuthRequest request) {
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 user, null, user.getAuthorities()
         );
-        return buildAuthResponse(authentication);
+        AuthResponse fresh = buildAuthResponse(authentication);
+
+        // Keep the same refresh token (no rotation) so several open tabs refreshing at the same
+        // time don't log each other out; it still expires at the time set on login.
+        // Record the new access token on the session so a later login elsewhere revokes it.
+        UserSession s = session.get();
+        s.setAccessToken(fresh.getAccessToken());
+        userSessionRepository.save(s);
+
+        return AuthResponse.builder()
+                .tokenType(fresh.getTokenType())
+                .accessToken(fresh.getAccessToken())
+                .username(fresh.getUsername())
+                .expiresIn(fresh.getExpiresIn())
+                .refreshToken(refreshToken)
+                .refreshExpiresIn(fresh.getRefreshExpiresIn())
+                .roles(fresh.getRoles())
+                .build();
     }
 
     /**

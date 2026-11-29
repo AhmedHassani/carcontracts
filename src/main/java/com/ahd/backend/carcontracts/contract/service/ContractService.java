@@ -42,6 +42,7 @@ public class ContractService {
     private final ContractNumberGeneratorService contractNumberGenerator;
     private final NotificationSender notificationSender;
     private final MessageService messageService;
+    private final com.ahd.backend.carcontracts.payment.service.PaymentPlanService paymentPlanService;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Auditable(operation = "اضافة عقد", captureArgs = true, captureResult = true)
@@ -57,8 +58,18 @@ public class ContractService {
             throw new IllegalArgumentException("you can't make the buyer and the seller be the same person");
         }
 
-        PaymentPlan paymentPlan = planRepo.findByIdAndCompanyId(request.getPaymentId(), cid)
-                .orElseThrow(() -> new ResourceNotFoundException("Payment plan not found: " + request.getPaymentId()));
+        // either an existing plan (paymentId) or a new one created in this same transaction
+        Long paymentId = request.getPaymentId();
+        if (request.getPayment() != null) {
+            requireAuthority("CREATE_PAYMENT_PLAN");
+            paymentId = paymentPlanService.createPaymentPlan(request.getPayment()).getId();
+        }
+        if (paymentId == null) {
+            throw new com.ahd.backend.carcontracts.exception.BadRequestException("Payment plan is required");
+        }
+        final Long planId = paymentId;
+        PaymentPlan paymentPlan = planRepo.findByIdAndCompanyId(planId, cid)
+                .orElseThrow(() -> new ResourceNotFoundException("Payment plan not found: " + planId));
         
         if (paymentPlan.getPaymentType() == PaymentType.CASH) {
             car.setStatus("Paid");
@@ -277,6 +288,16 @@ public class ContractService {
 
     public Long getCompanyId() {
         return helper.getCurrentCompanyId();
+    }
+
+    /** Same rule as POST /payment: CREATE_PAYMENT_PLAN or super admin. */
+    private void requireAuthority(String authority) {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        boolean ok = auth != null && auth.getAuthorities().stream().anyMatch(a ->
+                authority.equals(a.getAuthority()) || "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+        if (!ok) {
+            throw new org.springframework.security.access.AccessDeniedException("Missing " + authority);
+        }
     }
 
     private Person companyPerson(Long id, Long companyId, String what) {
