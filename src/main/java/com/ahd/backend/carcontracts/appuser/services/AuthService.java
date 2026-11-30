@@ -335,7 +335,9 @@ public AuthResponse login(AuthRequest request) {
                 : user.getRoles().stream().map(Role::getName).toList();
         if(!roleNames.stream().anyMatch("ROLE_SUPER_ADMIN"::equals)){
             LocalDate today = LocalDate.now();
-            return companyRepository.findByIdAndDeletedFalseAndExpirationDateGreaterThanEqual( helper.getCurrentCompanyId() , today).isPresent();
+            return companyRepository.findByIdAndDeletedFalseAndExpirationDateGreaterThanEqual( helper.getCurrentCompanyId() , today)
+                    .filter(c -> c.getStatus() != com.ahd.backend.carcontracts.company.enums.CompanyStatus.SUSPENDED)
+                    .isPresent();
         }
        return true;
     }
@@ -343,6 +345,8 @@ public AuthResponse login(AuthRequest request) {
     public boolean isCompanyActiveInlogin(Long id) {
         CompanyUser companyUser = companyUserRepository.findByUserId(id);
         LocalDate today = LocalDate.now();
-        return companyRepository.findByIdAndDeletedFalseAndExpirationDateGreaterThanEqual(companyUser.getCompany().getId(), today).isPresent();
+        return companyRepository.findByIdAndDeletedFalseAndExpirationDateGreaterThanEqual(companyUser.getCompany().getId(), today)
+                .filter(c -> c.getStatus() != com.ahd.backend.carcontracts.company.enums.CompanyStatus.SUSPENDED)
+                .isPresent();
     }
 }

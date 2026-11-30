@@ -34,4 +34,14 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     long countUnreadNotifications(@Param("userId") Long userId,
             @Param("roles") List<String> roles,
             @Param("companyId") Long companyId);
+
+    /** Mark everything the user can see as read (same visibility rule as the list above). */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE Notification n SET n.isRead = true " +
+            "WHERE n.isRead = false AND " +
+            "((n.targetUserId = :userId) " +
+            "OR (n.targetRole IN :roles AND (n.companyId = :companyId OR n.companyId IS NULL)))")
+    int markAllReadForUser(@Param("userId") Long userId,
+            @Param("roles") List<String> roles,
+            @Param("companyId") Long companyId);
 }

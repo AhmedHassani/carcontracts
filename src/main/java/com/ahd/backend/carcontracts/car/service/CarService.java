@@ -169,9 +169,8 @@ public CarResponseDTO updateCar(Long id, UpdateCarRequestDTO patch) {
         Person possessor = personRepository.findByIdAndCompanyId(patch.getCurrentPossessorId(), helper.getCurrentCompanyId())
                 .orElseThrow(() -> new ResourceNotFoundException("Person not found with id: " + patch.getCurrentPossessorId()));
         car.setCurrentPossessor(possessor);
-    } else if (patch.hasAnyField() && patch.getCurrentPossessorId() == null) {
-        // The field was included in the request with null value
-        // We know it was included because hasAnyField() is true
+    } else if (Boolean.FALSE.equals(patch.getIsAmanahCar())) {
+        // only when the trust-car option is explicitly turned off; any other edit used to wipe the possessor
         car.setCurrentPossessor(null);
     }
     
@@ -179,8 +178,8 @@ public CarResponseDTO updateCar(Long id, UpdateCarRequestDTO patch) {
     // Check if the field was explicitly included in the request (even if null)
     if (patch.getCarPrice() != null) {
         car.setCarPrice(patch.getCarPrice());
-    } else if (patch.hasAnyField() && patch.getCarPrice() == null) {
-        // The field was included in the request with null value
+    } else if (Boolean.FALSE.equals(patch.getIsAmanahCar())) {
+        // same rule: any other edit used to reset the price to 0
         car.setCarPrice("0");
     }
     

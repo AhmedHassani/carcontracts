@@ -62,8 +62,9 @@ public class NotificationSender {
             return new ArrayList<>();
         }
         
+        // the FCM-token filter was removed: users without a registered device never got in-app
+        // notifications at all. The push itself still goes only to users that have a token.
         return users.stream()
-            .filter(user -> user.getFcmToken() != null && !user.getFcmToken().isEmpty())
             .filter(this::hasGetNotificationsPermission)
             .collect(Collectors.toList());
     }
@@ -81,7 +82,7 @@ public class NotificationSender {
                 return;
             }
             
-            List<AppUser> companyUsers = userRepository.findByCompanyIdAndFcmTokenIsNotNull(companyId);
+            List<AppUser> companyUsers = userRepository.findAllByCompanyId(companyId);
             
             // ✅ Filter users with GET_NOTIFICATIONS permission
             List<AppUser> authorizedUsers = filterUsersWithNotificationPermission(companyUsers);
@@ -195,7 +196,7 @@ public class NotificationSender {
                 return;
             }
             
-            List<AppUser> companyUsers = userRepository.findByCompanyIdAndFcmTokenIsNotNull(companyId);
+            List<AppUser> companyUsers = userRepository.findAllByCompanyId(companyId);
             
             // ✅ Filter users with GET_NOTIFICATIONS permission
             List<AppUser> authorizedUsers = filterUsersWithNotificationPermission(companyUsers);
@@ -390,7 +391,7 @@ public class NotificationSender {
                 return;
             }
             
-            List<AppUser> companyUsers = userRepository.findByCompanyIdAndFcmTokenIsNotNull(companyId);
+            List<AppUser> companyUsers = userRepository.findAllByCompanyId(companyId);
             
             // ✅ Filter users with GET_NOTIFICATIONS permission
             List<AppUser> authorizedUsers = filterUsersWithNotificationPermission(companyUsers);
@@ -561,7 +562,7 @@ public class NotificationSender {
             }
             
             // Get users with FCM tokens in this company
-            List<AppUser> companyUsers = userRepository.findByCompanyIdAndFcmTokenIsNotNull(companyId);
+            List<AppUser> companyUsers = userRepository.findAllByCompanyId(companyId);
             
             // ✅ Filter users with GET_NOTIFICATIONS permission
             List<AppUser> authorizedUsers = filterUsersWithNotificationPermission(companyUsers);
@@ -740,7 +741,7 @@ public class NotificationSender {
             }
             
             // Get users with FCM tokens in this company
-            List<AppUser> companyUsers = userRepository.findByCompanyIdAndFcmTokenIsNotNull(companyId);
+            List<AppUser> companyUsers = userRepository.findAllByCompanyId(companyId);
             
             // ✅ Filter users with GET_NOTIFICATIONS permission
             List<AppUser> authorizedUsers = filterUsersWithNotificationPermission(companyUsers);
@@ -968,14 +969,13 @@ public class NotificationSender {
             }
             
             // Get users with FCM tokens in this company
-            List<AppUser> companyUsers = userRepository.findByCompanyIdAndFcmTokenIsNotNull(companyId);
+            List<AppUser> companyUsers = userRepository.findAllByCompanyId(companyId);
             
             // ✅ Filter company users with GET_NOTIFICATIONS permission
             List<AppUser> authorizedCompanyUsers = filterUsersWithNotificationPermission(companyUsers);
             
             // Get Super Admin and other admin users (users with no company or ROLE_SUPER_ADMIN)
             List<AppUser> adminUsers = userRepository.findAll().stream()
-                .filter(user -> user.getFcmToken() != null && !user.getFcmToken().isEmpty())
                 .filter(user -> {
                     // Check if user is Super Admin
                     boolean isSuperAdmin = user.getRoles().stream()
@@ -1114,7 +1114,7 @@ public class NotificationSender {
             }
             
             // Get users with FCM tokens in this company
-            List<AppUser> companyUsers = userRepository.findByCompanyIdAndFcmTokenIsNotNull(companyId);
+            List<AppUser> companyUsers = userRepository.findAllByCompanyId(companyId);
             
             // ✅ Filter users with GET_NOTIFICATIONS permission
             List<AppUser> authorizedUsers = filterUsersWithNotificationPermission(companyUsers);

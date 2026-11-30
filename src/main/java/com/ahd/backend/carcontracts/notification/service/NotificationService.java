@@ -136,6 +136,22 @@ public class NotificationService {
         return notificationRepo.countUnreadNotifications(user.getId(), userRoles, companyId);
     }
 
+    /** Marks every notification visible to the current user as read; returns how many changed. */
+    @Transactional
+    public int markAllAsRead() {
+        AppUser user = helper.getCurrentUser();
+        List<String> userRoles = user.getRoles().stream().map(Role::getName).collect(Collectors.toList());
+        Long companyId = null;
+        if (!userRoles.contains("ROLE_SUPER_ADMIN")) {
+            try {
+                companyId = helper.getCurrentCompanyId();
+            } catch (Exception e) {
+                // Not in a company context
+            }
+        }
+        return notificationRepo.markAllReadForUser(user.getId(), userRoles, companyId);
+    }
+
     @Transactional
     public void markAsRead(Long notificationId) {
         Notification notification = notificationRepo.findById(notificationId)

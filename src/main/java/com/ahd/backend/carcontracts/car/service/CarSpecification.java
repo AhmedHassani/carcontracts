@@ -81,11 +81,8 @@ if (criteria.currentPossessor() != null &&
     p.add(cb.like(possessorJoin.get("phoneNumber"), pattern));
 }
         if (criteria.carPrice() != null) {
-            p.add(cb.equal(
-                cb.function("CONVERT", Long.class, 
-                    root.get("carPrice"), cb.literal("SIGNED")), 
-                criteria.carPrice()
-            ));
+            // carPrice is stored as text; compare as text (MySQL CONVERT(.., SIGNED) failed on SQL Server)
+            p.add(cb.equal(root.get("carPrice"), String.valueOf(criteria.carPrice())));
         }
         
         if (criteria.plateNumber() != null && !criteria.plateNumber().isBlank()) {

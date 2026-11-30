@@ -115,7 +115,7 @@ public class PersonService {
                 .orElseThrow(() -> new RuntimeException("Person not found with id: " + att.getPerson().getId()));
         
         try { 
-            fileStorageService.delete(att.getOriginalName()); 
+            fileStorageService.delete(att.getUrl()); // was the original file name, which deleted nothing 
         } catch (Exception ex) { 
             log.warn("Cannot delete old object: {}", ex.getMessage());
         }
@@ -147,7 +147,7 @@ public class PersonService {
         Person testAuth = personRepository.findByIdAndCompanyId(att.getPerson().getId(), getCompanyId())
                 .orElseThrow(() -> new RuntimeException("Person not found with id: " + att.getPerson().getId()));
         
-        Optional.ofNullable(att.getOriginalName()).ifPresent(original -> {
+        Optional.ofNullable(att.getUrl()).ifPresent(original -> {
             try { 
                 fileStorageService.delete(original); 
             } catch (Exception ex) { 
@@ -178,7 +178,7 @@ public class PersonService {
                         .docSide(side)
                         .build());
         
-        Optional.ofNullable(att.getOriginalName()).ifPresent(original -> {
+        Optional.ofNullable(att.getUrl()).ifPresent(original -> {
             try { 
                 fileStorageService.delete(original); 
             } catch (Exception ex) { 
@@ -244,7 +244,7 @@ public class PersonService {
         // Delete attachments from storage
         person.getAttachments().forEach(attachment -> {
             try {
-                fileStorageService.delete(attachment.getOriginalName());
+                fileStorageService.delete(attachment.getUrl());
             } catch (Exception e) {
                 log.warn("Failed to delete file from storage: {}", e.getMessage());
             }

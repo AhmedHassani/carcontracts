@@ -98,7 +98,9 @@ public final class CarMapper {
     dto.setGrandfatherName(p.getGrandfatherName());
     dto.setFourthName(p.getFourthName());
     dto.setSurname(p.getSurname());
-    dto.setFullName(p.getFirstName() + " " + p.getFirstName() + " " + p.getFatherName());
+    dto.setFullName(java.util.stream.Stream.of(p.getFirstName(), p.getFatherName(), p.getGrandfatherName(), p.getSurname())
+            .filter(s -> s != null && !s.isBlank())
+            .collect(java.util.stream.Collectors.joining(" ")));
     dto.setPhone(p.getPhoneNumber());
     dto.setNationalId(p.getNationalId());
     dto.setResidenceCardNo(p.getResidenceCardNo());

@@ -42,6 +42,7 @@ public class AuthorizationService {
     private final AuthorizationHistoryService historyService;
     private final NotificationSender notificationSender;
     private final MessageService messageService;
+    private final com.ahd.backend.carcontracts.company.repository.CompanyRepository companyRepository;
 
     @Transactional(readOnly = true)
     public Page<AuthorizationResponse> list(Pageable pageable, AuthorizationSearchCriteria searchCriteria) {
@@ -54,7 +55,8 @@ public class AuthorizationService {
                 searchCriteria.companyAgent(),
                 searchCriteria.authorizationDateStart(),
                 searchCriteria.authorizationDateEnd(),
-                getCompanyId()
+                getCompanyId(),
+                searchCriteria.id()
         );
 
         return authorizationRepository.findAll(
@@ -72,6 +74,8 @@ public class AuthorizationService {
     
     @Auditable(operation = "انشاء تخويل", captureArgs = true, captureResult = true)
     public AuthorizationResponse create(AuthorizationUpsertRequest r) {
+        // serialize numbering per company until this transaction commits (MAX+1 raced before)
+        companyRepository.lockById(getCompanyId());
         if (authorizationRepository.existsByAuthorizationNumberAndCompanyId(r.getAuthorizationNumber(), getCompanyId())) {
             throw new IllegalArgumentException("authorizationNumber already exists");
         }

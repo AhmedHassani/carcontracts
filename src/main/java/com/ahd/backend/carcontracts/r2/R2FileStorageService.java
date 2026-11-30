@@ -120,6 +120,16 @@ public class R2FileStorageService implements FileStorageService {
     @Override
     public void delete(String key) {
         if (key == null || key.isBlank()) return;
+        // callers store the public URL (https://pub-....r2.dev/<uuid>.jpg); the object key is the last segment.
+        // Passing the URL as the key deleted nothing, so files were never removed from storage.
+        if (key.contains("://")) {
+            String path = key.substring(key.indexOf("://") + 3);
+            int slash = path.indexOf('/');
+            key = slash >= 0 ? path.substring(slash + 1) : path;
+            int q = key.indexOf('?');
+            if (q >= 0) key = key.substring(0, q);
+            if (key.isBlank()) return;
+        }
         try {
             s3.deleteObject(DeleteObjectRequest.builder()
                     .bucket(bucket)

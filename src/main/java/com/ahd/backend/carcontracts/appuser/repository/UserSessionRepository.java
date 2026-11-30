@@ -15,6 +15,10 @@ public interface UserSessionRepository extends JpaRepository<UserSession, Long> 
     Optional<UserSession> findByRefreshToken(String refreshToken);
     
     Optional<UserSession> findByAccessToken(String accessToken); // ADD THIS
+
+    /** Access tokens of sessions ended (logout / login elsewhere) since the given time. */
+    @Query("SELECT s.accessToken FROM UserSession s WHERE s.isActive = false AND s.loginTime > :since AND s.accessToken IS NOT NULL")
+    java.util.List<String> findRevokedAccessTokensSince(@Param("since") java.time.LocalDateTime since);
     
     @Modifying
     @Transactional

@@ -16,6 +16,7 @@ public record AuthorizationSearchCriteria(
         String companyAgent,
         LocalDate authorizationDateStart,
         LocalDate authorizationDateEnd,
-        Long companyId
-
+        Long companyId,
+        /* exact id: the print page loads one authorization with ?id= (it was ignored and printed the first one) */
+        Long id
 ) implements BaseCriteria { }

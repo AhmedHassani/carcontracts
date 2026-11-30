@@ -47,6 +47,12 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.success(notificationService.getUnreadCount()));
     }
 
+    @PutMapping("/read-all")
+    @PreAuthorize("hasAuthority('GET_NOTIFICATIONS') or hasRole('SUPER_ADMIN')")
+    public java.util.Map<String, Integer> markAllAsRead() {
+        return java.util.Map.of("updated", notificationService.markAllAsRead());
+    }
+
     @PutMapping("/{id}/read")
     @PreAuthorize("hasAuthority('GET_NOTIFICATIONS') or hasRole('SUPER_ADMIN')")
     public ResponseEntity<Void> markAsRead(@PathVariable Long id) {

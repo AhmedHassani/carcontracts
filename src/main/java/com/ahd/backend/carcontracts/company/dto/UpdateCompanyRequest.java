@@ -14,6 +14,8 @@ public record UpdateCompanyRequest(
         Optional<String> companyUsername,
         Optional<String> companyPassword,
         Optional<String> companyEmail,
-        Optional<String> code
+        Optional<String> code,
+        /* super admin: SUSPENDED blocks the company's users, ACTIVE lifts it (expiry still applies) */
+        Optional<com.ahd.backend.carcontracts.company.enums.CompanyStatus> status
 ) {}
 

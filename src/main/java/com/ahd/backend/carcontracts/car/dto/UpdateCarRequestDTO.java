@@ -34,6 +34,8 @@ public class UpdateCarRequestDTO {
     private String initPrice;
     private String description;
     private Long currentPossessorId;
+    /** sent by the edit form; false = the trust-car option was turned off (clears possessor and price) */
+    private Boolean isAmanahCar;
     private String carPrice;
     private String annualContractNumber;
     private LocalDate annualContractDate;

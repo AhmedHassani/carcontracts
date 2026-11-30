@@ -46,7 +46,8 @@ public class TokenBlacklistService {
         return blacklistedTokens.size();
     }
     
-    // Clean expired tokens periodically
+    // Clean expired tokens periodically (was never scheduled, so the map only grew)
+    @org.springframework.scheduling.annotation.Scheduled(fixedRate = 60 * 60 * 1000L)
     public void cleanExpiredTokens() {
         long now = System.currentTimeMillis();
         blacklistedTokens.entrySet().removeIf(entry -> entry.getValue() < now);

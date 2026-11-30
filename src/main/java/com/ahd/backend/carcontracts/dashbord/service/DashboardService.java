@@ -145,10 +145,15 @@ public class DashboardService {
 
 
 
+            // clear names; the old keys stay for older clients ("paidCars" was really the previous
+            // period and "paidInstallmentsCount" is an amount of money, not a count)
             stats.put(periodName, Map.of(
                    "totalCars", totalCurrentCars ,
                   "paidCars", totalprevCars  ,
-                   "paidInstallmentsCount", paidCashCount 
+                   "paidInstallmentsCount", paidCashCount,
+                   "soldCars", totalCurrentCars,
+                   "previousSoldCars", totalprevCars,
+                   "salesAmount", paidCashCount
             ));
         }
         return stats;

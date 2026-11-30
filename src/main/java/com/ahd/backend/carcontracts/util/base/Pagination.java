@@ -16,7 +16,7 @@ public class Pagination{
         this.page = page;
         currentPage = this.page.getNumber();
         lastPage= this.page.getTotalPages();
-        totalElements = this.getTotalElements();
+        totalElements = this.page.getTotalElements(); // was reading its own (still 0) field
     }
 
 }

@@ -202,6 +202,17 @@ public CompanyResponse updateCompany(Long companyId, UpdateCompanyRequest reques
     if (expirationChanged) {
         recalculateStatus(company);
     }
+    // suspend / reactivate (nothing could set SUSPENDED before, so "suspending" did not exist)
+    if (request.status() != null) {
+        request.status().ifPresent(st -> {
+            if (st == CompanyStatus.SUSPENDED) {
+                company.setStatus(CompanyStatus.SUSPENDED);
+            } else if (st == CompanyStatus.ACTIVE) {
+                company.setStatus(CompanyStatus.ACTIVE);
+                recalculateStatus(company); // back to ACTIVE or EXPIRED depending on the date
+            }
+        });
+    }
     AppUser user = updateOwnerUser(company, request);
     userRepository.save(user);
     Company saved = companyRepository.save(company);
@@ -260,6 +271,7 @@ private AppUser updateOwnerUser(Company company, UpdateCompanyRequest req) {
     }
 
     private void recalculateStatus(Company company) {
+        if (company.getStatus() == CompanyStatus.SUSPENDED) return; // renewing does not lift a suspension
         LocalDate expiry = company.getExpirationDate();
         CompanyStatus status = (expiry != null && !expiry.isBefore(LocalDate.now()))
                 ? CompanyStatus.ACTIVE

@@ -194,6 +194,12 @@ public class ContractService {
                     .forEach(i -> i.setDeleted(true));
         }
         contract.setDeleted(true);
+
+        // the car was marked Active/Paid by this contract; with the contract gone it is for sale again
+        if (contract.getCar() != null && !contractRepo.existsByCarIdAndDeletedFalseAndIdNot(contract.getCar().getId(), contract.getId())) {
+            contract.getCar().setStatus("Pending");
+            contract.getCar().setPaidAt(null);
+        }
         
         contractRepo.save(contract);
         

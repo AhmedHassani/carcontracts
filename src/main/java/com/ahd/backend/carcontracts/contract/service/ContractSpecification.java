@@ -68,10 +68,7 @@ public class ContractSpecification {
             }
             
             if (criteria.status() != null && !criteria.status().isBlank()) {
-                predicates.add(cb.like(
-                        cb.lower(root.join("paymentPlan").get("status")),
-                        criteria.status().toLowerCase()
-                ));
+                predicates.add(paymentStatusIs(root, cb, criteria.status()));
             }
 
             if (criteria.SellerPhone() != null && !criteria.SellerPhone().isBlank()) {
@@ -82,10 +79,7 @@ public class ContractSpecification {
             }
 
             if (criteria.StatusPaymant() != null && !criteria.StatusPaymant().isBlank()) {
-                predicates.add(cb.like(
-                        cb.lower(root.join("paymentPlan").get("status")),
-                        "%" + criteria.StatusPaymant().toLowerCase() + "%"
-                ));
+                predicates.add(paymentStatusIs(root, cb, criteria.StatusPaymant()));
             }
             
             if (criteria.carNumber() != null && !criteria.carNumber().isBlank()) {
@@ -164,5 +158,25 @@ public class ContractSpecification {
 
             return cb.and(predicates.toArray(new Predicate[0]));
         };
+    }
+
+    /**
+     * "PENDING" in the UI means "not completed": a new installment plan is ACTIVE until its first
+     * payment and then PENDING, so both count. Other values match exactly.
+     */
+    private static jakarta.persistence.criteria.Predicate paymentStatusIs(
+            jakarta.persistence.criteria.Root<Contracts> root,
+            jakarta.persistence.criteria.CriteriaBuilder cb, String value) {
+        var status = root.join("paymentPlan").<com.ahd.backend.carcontracts.payment.enums.PaymentStatus>get("status");
+        String v = value.trim().toUpperCase();
+        if (v.equals("PENDING")) {
+            return status.in(com.ahd.backend.carcontracts.payment.enums.PaymentStatus.PENDING,
+                    com.ahd.backend.carcontracts.payment.enums.PaymentStatus.ACTIVE);
+        }
+        try {
+            return status.in(com.ahd.backend.carcontracts.payment.enums.PaymentStatus.valueOf(v));
+        } catch (IllegalArgumentException e) {
+            return cb.disjunction(); // unknown value -> no rows match
+        }
     }
 }

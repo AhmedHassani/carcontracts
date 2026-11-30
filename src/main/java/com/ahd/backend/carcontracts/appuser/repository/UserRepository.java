@@ -103,6 +103,12 @@ public interface UserRepository extends JpaRepository<AppUser, Long> {
            "WHERE cu.company.id = :companyId AND u.fcmToken IS NOT NULL")
     List<AppUser> findByCompanyIdAndFcmTokenIsNotNull(@Param("companyId") Long companyId);
 
+    /** All users of a company (in-app notifications are stored for everyone; push goes only to users with a token). */
+    @Query("SELECT DISTINCT u FROM AppUser u " +
+           "JOIN CompanyUser cu ON cu.user.id = u.id " +
+           "WHERE cu.company.id = :companyId")
+    List<AppUser> findAllByCompanyId(@Param("companyId") Long companyId);
+
     @Query("SELECT u FROM AppUser u WHERE u.fcmToken IS NOT NULL")
     List<AppUser> findByFcmTokenIsNotNull();
 

@@ -27,6 +27,10 @@ public class AuthorizationSpecification {
             }
             predicates.add(cb.equal(root.get("companyId"), criteria.companyId()));
             // Authorization number
+            if (criteria.id() != null) {
+                predicates.add(cb.equal(root.get("id"), criteria.id()));
+            }
+
             if (criteria.authorizationNumber() != null) {
                 predicates.add(cb.equal(root.get("authorizationNumber"), criteria.authorizationNumber()));
             }

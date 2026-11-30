@@ -68,7 +68,9 @@ public class Helper {
                 : currentUser.getRoles().stream().map(Role::getName).toList();
         if(!roleNames.stream().anyMatch("ROLE_SUPER_ADMIN"::equals)){
             CompanyUser companyUser = companyUserRepository.findByUserId(currentUser.getId());
-            boolean isCompanyActive = companyRepository.findByIdAndDeletedFalseAndExpirationDateGreaterThanEqual(companyUser.getCompany().getId(), today).isPresent();
+            boolean isCompanyActive = companyRepository.findByIdAndDeletedFalseAndExpirationDateGreaterThanEqual(companyUser.getCompany().getId(), today)
+                    .filter(c -> c.getStatus() != com.ahd.backend.carcontracts.company.enums.CompanyStatus.SUSPENDED)
+                    .isPresent();
             if ( !isCompanyActive) {
                 throw new ResponseStatusException(BAD_REQUEST, "Company expire or deleted");
             }

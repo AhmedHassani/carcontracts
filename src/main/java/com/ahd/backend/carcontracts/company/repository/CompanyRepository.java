@@ -77,6 +77,15 @@ List<Company> findByDeletedFalse();
     
     Optional<Company> findTopByOrderByCodeDesc();
 
+    /** Every code in use, deleted companies included (the column is unique, and the JPQL above skips deleted rows). */
+    @Query(value = "SELECT code FROM company WHERE code IS NOT NULL", nativeQuery = true)
+    java.util.List<String> findAllCodesIncludingDeleted();
+
+    /** Row lock on the company: serializes per-company numbering (contract / authorization numbers). */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT c FROM Company c WHERE c.id = :id")
+    Optional<Company> lockById(@Param("id") Long id);
+
 }
 
 

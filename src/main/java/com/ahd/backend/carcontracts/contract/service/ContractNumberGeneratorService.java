@@ -21,7 +21,8 @@ public class ContractNumberGeneratorService {
     @Transactional
     public String generateContractNumber(Long companyId) {
         // Get company code
-        Company company = companyRepository.findById(companyId)
+        // row lock until the contract is saved: two employees saving at once used to get the same number
+        Company company = companyRepository.lockById(companyId)
                 .orElseThrow(() -> new RuntimeException("Company not found with id: " + companyId));
         
         String companyCode = company.getCode();

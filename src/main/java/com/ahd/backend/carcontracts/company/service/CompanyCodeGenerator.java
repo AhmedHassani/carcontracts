@@ -14,21 +14,32 @@ public class CompanyCodeGenerator {
     private final CompanyRepository companyRepository;
     private final Lock lock = new ReentrantLock();
     
+    /**
+     * Next free 3-digit company code. The old version took MAX(code) as a string and skipped deleted
+     * companies, so it could hand out a code that already exists, and after "999" it returned "1000"
+     * forever. Contract numbers are built from exactly 3 digits, so codes stay in 001..999: the next
+     * number after the highest, otherwise the first unused one.
+     */
     public String generateNextCode() {
         lock.lock();
         try {
-            String maxCode = companyRepository.findMaxCode();
-            
-            if (maxCode == null || maxCode.isEmpty()) {
-                return "001"; // Start with 001 if no records exist
+            java.util.Set<Integer> used = new java.util.HashSet<>();
+            for (String c : companyRepository.findAllCodesIncludingDeleted()) {
+                if (c != null && c.trim().matches("\\d{1,3}")) used.add(Integer.parseInt(c.trim()));
             }
-            
-            // Parse the numeric part and increment
-            int numericValue = Integer.parseInt(maxCode);
-            numericValue++;
-            
-            // Format back to 3 digits with leading zeros
-            return String.format("%03d", numericValue);
+            int max = used.stream().mapToInt(Integer::intValue).max().orElse(0);
+            int next = max + 1;
+            if (next > 999) {
+                next = 0;
+                for (int i = 1; i <= 999; i++) {
+                    if (!used.contains(i)) { next = i; break; }
+                }
+                if (next == 0) {
+                    throw new com.ahd.backend.carcontracts.exception.BadRequestException(
+                            "لا توجد رموز شركات متاحة (001-999)");
+                }
+            }
+            return String.format("%03d", next);
         } finally {
             lock.unlock();
         }
