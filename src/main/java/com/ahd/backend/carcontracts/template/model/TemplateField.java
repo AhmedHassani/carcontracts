@@ -67,7 +67,8 @@ public class TemplateField {
     private double strokeWidth;
 
   
-    @Column(name = "font_family", length = 2)
+    // was length = 2, far too short for a font name (the DB column is NVARCHAR(254), see below)
+    @Column(name = "font_family", length = 254)
     private String fontFamily;
 
     @Column(name = "fill_opacity")
