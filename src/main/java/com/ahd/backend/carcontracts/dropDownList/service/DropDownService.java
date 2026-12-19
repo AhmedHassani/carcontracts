@@ -85,7 +85,62 @@ public class DropDownService {
         } else {
             optionDropDown = optionDropDownRepository.findBydropDownIdAndSub(dropDownId, root);
         }
-        return dropDownMapper.toOptionResponseDTOList(optionDropDown);
+        return dropDownMapper.toOptionResponseDTOList(sortOptions(optionDropDown));
+    }
+
+    /**
+     * Options used to come back in the order they were created, so a model added later (2027)
+     * showed up at the bottom of the list instead of the top.
+     *
+     * A list whose entries are all numbers is ordered by their value: years newest first (car
+     * models), any other number smallest first (number of passengers, cylinders). A list of words
+     * (colours, car names, plate types) keeps the order it already had, so existing lists are not
+     * rearranged behind the user's back.
+     */
+    private List<OptionDropDown> sortOptions(List<OptionDropDown> options) {
+        if (options == null || options.size() < 2) {
+            return options;
+        }
+        java.util.List<Double> numbers = new java.util.ArrayList<>(options.size());
+        for (OptionDropDown o : options) {
+            Double n = asNumber(o.getLabel());
+            if (n == null) {
+                return options; // not a list of numbers: leave the order alone
+            }
+            numbers.add(n);
+        }
+        boolean looksLikeYears = numbers.stream().allMatch(n -> n >= 1900 && n <= 2200);
+        java.util.Comparator<OptionDropDown> byValue =
+                java.util.Comparator.comparingDouble(o -> asNumber(o.getLabel()));
+        java.util.List<OptionDropDown> sorted = new java.util.ArrayList<>(options);
+        sorted.sort(looksLikeYears ? byValue.reversed() : byValue);
+        return sorted;
+    }
+
+    /** The label as a number, or null when it is not one. Arabic-Indic digits are accepted. */
+    private static Double asNumber(String label) {
+        if (label == null) {
+            return null;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (char c : label.trim().toCharArray()) {
+            if (c >= '٠' && c <= '٩') {
+                sb.append((char) ('0' + (c - '٠'))); // ٠..٩
+            } else if (c >= '۰' && c <= '۹') {
+                sb.append((char) ('0' + (c - '۰'))); // ۰..۹
+            } else {
+                sb.append(c);
+            }
+        }
+        String text = sb.toString();
+        if (text.isEmpty()) {
+            return null;
+        }
+        try {
+            return Double.valueOf(text);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     @Transactional
