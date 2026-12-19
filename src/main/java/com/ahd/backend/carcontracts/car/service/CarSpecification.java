@@ -105,24 +105,27 @@ if (criteria.currentPossessor() != null &&
             p.add(cb.like(cb.lower(root.get("name")), pattern));
         }
         
+        // These are typed into the filter boxes now, so they match on part of the value like
+        // name/chassis/plate already do. They used to need the exact value, which meant a typed
+        // filter such as "المنشأ" could only ever match if it was spelled in full.
         if (criteria.model() != null && !criteria.model().isBlank()) {
-            p.add(cb.equal(cb.lower(root.get("model")), criteria.model().toLowerCase()));
+            p.add(contains(cb, root.get("model"), criteria.model()));
         }
         
         if (criteria.type() != null && !criteria.type().isBlank()) {
-            p.add(cb.equal(cb.lower(root.get("type")), criteria.type().toLowerCase()));
+            p.add(contains(cb, root.get("type"), criteria.type()));
         }
         
         if (criteria.color() != null && !criteria.color().isBlank()) {
-            p.add(cb.equal(cb.lower(root.get("color")), criteria.color().toLowerCase()));
+            p.add(contains(cb, root.get("color"), criteria.color()));
         }
         
         if (criteria.engineType() != null && !criteria.engineType().isBlank()) {
-            p.add(cb.equal(cb.lower(root.get("engineType")), criteria.engineType().toLowerCase()));
+            p.add(contains(cb, root.get("engineType"), criteria.engineType()));
         }
         
         if (criteria.origin() != null && !criteria.origin().isBlank()) {
-            p.add(cb.equal(cb.lower(root.get("origin")), criteria.origin().toLowerCase()));
+            p.add(contains(cb, root.get("origin"), criteria.origin()));
         }
         
         if (criteria.minKm() != null || criteria.maxKm() != null) {
@@ -168,5 +171,10 @@ if (criteria.currentPossessor() != null &&
         if (criteria.companyId() != null) {
             p.add(cb.equal(root.get("companyId"), criteria.companyId()));
         }
+    }
+
+    /** Case-insensitive "contains", for the filter boxes the user types into. */
+    private static Predicate contains(CriteriaBuilder cb, Expression<String> field, String value) {
+        return cb.like(cb.lower(field.as(String.class)), "%" + value.trim().toLowerCase() + "%");
     }
 }

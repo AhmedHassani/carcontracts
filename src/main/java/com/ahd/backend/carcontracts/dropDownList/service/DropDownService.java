@@ -94,8 +94,8 @@ public class DropDownService {
      *
      * A list whose entries are all numbers is ordered by their value: years newest first (car
      * models), any other number smallest first (number of passengers, cylinders). A list of words
-     * (colours, car names, plate types) keeps the order it already had, so existing lists are not
-     * rearranged behind the user's back.
+     * (colours, car names, plate types) is ordered alphabetically, with Arabic sorted the way
+     * Arabic readers expect rather than by character code.
      */
     private List<OptionDropDown> sortOptions(List<OptionDropDown> options) {
         if (options == null || options.size() < 2) {
@@ -105,7 +105,7 @@ public class DropDownService {
         for (OptionDropDown o : options) {
             Double n = asNumber(o.getLabel());
             if (n == null) {
-                return options; // not a list of numbers: leave the order alone
+                return sortAlphabetically(options);
             }
             numbers.add(n);
         }
@@ -114,6 +114,17 @@ public class DropDownService {
                 java.util.Comparator.comparingDouble(o -> asNumber(o.getLabel()));
         java.util.List<OptionDropDown> sorted = new java.util.ArrayList<>(options);
         sorted.sort(looksLikeYears ? byValue.reversed() : byValue);
+        return sorted;
+    }
+
+    /** Words in alphabetical order, using Arabic collation so ا/أ/آ and ة/ه sort naturally. */
+    private static List<OptionDropDown> sortAlphabetically(List<OptionDropDown> options) {
+        java.text.Collator collator = java.text.Collator.getInstance(new java.util.Locale("ar"));
+        collator.setStrength(java.text.Collator.PRIMARY); // ignore case and most diacritics
+        java.util.List<OptionDropDown> sorted = new java.util.ArrayList<>(options);
+        sorted.sort((a, b) -> collator.compare(
+                a.getLabel() == null ? "" : a.getLabel().trim(),
+                b.getLabel() == null ? "" : b.getLabel().trim()));
         return sorted;
     }
 

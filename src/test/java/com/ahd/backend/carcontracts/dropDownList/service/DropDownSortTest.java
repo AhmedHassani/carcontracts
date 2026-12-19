@@ -39,10 +39,16 @@ class DropDownSortTest {
     }
 
     @Test
-    void wordListsKeepTheirOrder() {
-        assertEquals(List.of("أبيض", "أسود", "أحمر"), sortedLabels("أبيض", "أسود", "أحمر"));
-        // a single non-numeric entry is enough to leave the whole list alone
-        assertEquals(List.of("2025", "غير محدد", "2027"), sortedLabels("2025", "غير محدد", "2027"));
+    void wordListsAreAlphabetical() {
+        assertEquals(List.of("أبيض", "أحمر", "أسود"), sortedLabels("أبيض", "أسود", "أحمر"));
+        // "البصرة" sorts under ا because of the "ال" prefix, which is normal alphabetical order
+        assertEquals(List.of("البصرة", "بغداد", "كربلاء"), sortedLabels("كربلاء", "بغداد", "البصرة"));
+    }
+
+    @Test
+    void oneWordAmongNumbersMakesTheWholeListAlphabetical() {
+        // mixed lists cannot be ordered by value, so they fall back to alphabetical
+        assertEquals(List.of("2025", "2027", "غير محدد"), sortedLabels("2025", "غير محدد", "2027"));
     }
 
     @Test
