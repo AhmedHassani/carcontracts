@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Map;
 
 @ControllerAdvice
+@lombok.extern.slf4j.Slf4j
 public class GlobalExceptionHandler {
 
     /* ─────────── AUTH / RSE ─────────── */
@@ -29,7 +30,7 @@ public class GlobalExceptionHandler {
             status  = HttpStatus.UNAUTHORIZED;
             message = ex.getMessage();
         }
-        return buildResponse(status, message, null);
+        return buildResponse(status, ErrorMessages.toArabic(message, "تعذر إتمام العملية"), null);
     }
 
     /* ─────────── 404 / 400 ─────────── */
@@ -42,51 +43,60 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleNotFound(ResourceNotFoundException ex) {
-        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage(), null);
+        return buildResponse(HttpStatus.NOT_FOUND,
+                ErrorMessages.toArabic(ex.getMessage(), "العنصر المطلوب غير موجود"), null);
     }
 
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiErrorResponse> handleBadRequest(BadRequestException ex) {
-        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
+        return buildResponse(HttpStatus.BAD_REQUEST,
+                ErrorMessages.toArabic(ex.getMessage(), "البيانات المرسلة غير صحيحة"), null);
     }
 
     /* ─────────── BEAN-VALIDATION ─────────── */
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        // the field rule itself already says what is wrong, in Arabic where we have a translation
         String msg = ex.getBindingResult().getFieldErrors().stream()
                 .findFirst()
-                .map(fe -> fe.getField() + " " + fe.getDefaultMessage())
-                .orElse("Invalid input");
+                .map(fe -> ErrorMessages.toArabic(fe.getDefaultMessage(),
+                        "الحقل (" + fe.getField() + ") غير صحيح"))
+                .orElse("البيانات المدخلة غير صحيحة");
         return buildResponse(HttpStatus.BAD_REQUEST, msg, null);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleConstraint(ConstraintViolationException ex) {
-        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), null);
+        return buildResponse(HttpStatus.BAD_REQUEST,
+                ErrorMessages.toArabic(ex.getMessage(), "البيانات المدخلة غير صحيحة"), null);
     }
 
     /* ─────────── UNIQUE-CONSTRAINT / 409 ─────────── */
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ApiErrorResponse> handleDuplicate(DuplicateResourceException ex) {
-        return buildResponse(HttpStatus.CONFLICT, ex.getMessage(),
+        return buildResponse(HttpStatus.CONFLICT,
+                ErrorMessages.toArabic(ex.getMessage(), "القيمة مستخدمة مسبقاً"),
                 Map.of(ex.getField(), ex.getValue()));
     }
 
     /** Fallback when service forgot to pre-check and DB threw the error */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleIntegrity(DataIntegrityViolationException ex) {
-        String msg = "Unique field already exists";
-        return buildResponse(HttpStatus.CONFLICT, msg, null);
+        log.warn("Database constraint violated", ex);
+        return buildResponse(HttpStatus.CONFLICT, "القيمة مستخدمة مسبقاً", null);
     }
 
     /* ─────────── CATCH-ALL ─────────── */
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleGeneric(Exception ex) {
+        // the English detail stays in the log; the user sees Arabic
+        log.error("Unhandled exception", ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR,
-                "Unexpected error: " + ex.getMessage(), null);
+                ErrorMessages.toArabic(ex.getMessage(), "حدث خطأ غير متوقع، يرجى المحاولة مرة أخرى"),
+                null);
     }
 
     /* ─────────── builder ─────────── */

@@ -109,6 +109,7 @@ public interface PaymentPlanRepository extends JpaRepository<PaymentPlan, Long> 
      * Native queries also bypass the entity @Where clause, so the soft-delete
      * flags have to be repeated explicitly.
      */
+    
 @Query(value = """
     SELECT COALESCE(
         (SELECT SUM(CAST(ca.car_price AS DECIMAL(18,2)))

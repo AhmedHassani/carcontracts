@@ -5,6 +5,9 @@ import com.ahd.backend.carcontracts.r2.R2FileStorageService;
 import com.ahd.backend.carcontracts.audit.Auditable;
 import com.ahd.backend.carcontracts.company.model.Company;
 import com.ahd.backend.carcontracts.company.repository.CompanyRepository;
+import com.ahd.backend.carcontracts.exception.BadRequestException;
+import com.ahd.backend.carcontracts.exception.ResourceNotFoundException;
+import com.ahd.backend.carcontracts.template.model.TemplateField;
 import com.ahd.backend.carcontracts.template.dto.TemplateDTO;
 import com.ahd.backend.carcontracts.template.dto.TemplateListDTO;
 import com.ahd.backend.carcontracts.template.mapper.TemplateFieldMapper;
@@ -48,6 +51,80 @@ public class TemplateService {
         Template template = templateRepository.findByIdAndCompanyId(id, companyId)
                 .orElseThrow(() -> new RuntimeException("Template not found"));
         return TemplateMapper.toDTO(template);
+    }
+
+    /**
+     * Super admin only: the templates of any company, so a design can be picked and copied.
+     * The normal listing is scoped to the caller's own company, which for a super admin is 0.
+     */
+    @Transactional(readOnly = true)
+    public List<TemplateListDTO> getTemplatesOfCompany(Long companyId) {
+        requireSuperAdmin();
+        companyRepository.findById(companyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found: " + companyId));
+        return templateRepository.findSummariesByCompanyId(companyId);
+    }
+
+    /**
+     * Super admin only: copies a template, with all of its fields, to another company. The source
+     * is left untouched and the copy is a new template owned by the target company.
+     */
+    @Transactional
+    @Auditable(operation = "نسخ قالب الى شركة اخرى", captureArgs = true, captureResult = true)
+    public TemplateDTO copyTemplateToCompany(Long templateId, Long targetCompanyId, String newName) {
+        requireSuperAdmin();
+        Template source = templateRepository.findById(templateId)
+                .orElseThrow(() -> new ResourceNotFoundException("Template not found: " + templateId));
+        Company target = companyRepository.findById(targetCompanyId)
+                .orElseThrow(() -> new ResourceNotFoundException("Company not found: " + targetCompanyId));
+
+        if (source.getCompany() != null && source.getCompany().getId().equals(targetCompanyId)) {
+            throw new BadRequestException("القالب موجود في نفس الشركة");
+        }
+
+        Template copy = Template.builder()
+                .name(newName != null && !newName.isBlank() ? newName.trim() : source.getName())
+                .company(target)
+                .fields(new ArrayList<>())
+                .build();
+
+        if (source.getFields() != null) {
+            for (TemplateField f : source.getFields()) {
+                TemplateField c = new TemplateField();
+                c.setLabel(f.getLabel());
+                c.setFieldId(f.getFieldId());
+                c.setX(f.getX());
+                c.setY(f.getY());
+                c.setWidth(f.getWidth());
+                c.setHeight(f.getHeight());
+                c.setValue(f.getValue());
+                c.setKind(f.getKind());
+                c.setSrc(f.getSrc());
+                c.setStyleFontSize(f.getStyleFontSize());
+                c.setStyleColor(f.getStyleColor());
+                c.setZIndex(f.getZIndex());
+                c.setShapeType(f.getShapeType());
+                c.setFillColor(f.getFillColor());
+                c.setStrokeColor(f.getStrokeColor());
+                c.setStrokeWidth(f.getStrokeWidth());
+                c.setFontFamily(f.getFontFamily());
+                c.setFillOpacity(f.getFillOpacity());
+                c.setTemplate(copy); // new row; the id is left unset so nothing is overwritten
+                copy.getFields().add(c);
+            }
+        }
+        return TemplateMapper.toDTO(templateRepository.save(copy));
+    }
+
+    /** Copying between companies is a platform-level action. */
+    private void requireSuperAdmin() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
+        boolean isSuperAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+        if (!isSuperAdmin) {
+            throw new org.springframework.security.access.AccessDeniedException("SUPER_ADMIN only");
+        }
     }
 
     @Transactional(readOnly = true)

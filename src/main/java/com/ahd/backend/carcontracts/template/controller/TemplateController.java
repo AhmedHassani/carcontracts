@@ -46,6 +46,22 @@ public class TemplateController {
         return templateService.getTemplatesByCompany();
     }
 
+    /** Super admin: the templates of any company, to pick a design to copy. */
+    @GetMapping("/company/{companyId}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
+    public List<TemplateListDTO> getByCompanyId(@PathVariable Long companyId) {
+        return templateService.getTemplatesOfCompany(companyId);
+    }
+
+    /** Super admin: copy a template design to another company. */
+    @PostMapping("/{templateId}/copy-to-company/{companyId}")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
+    public TemplateDTO copyToCompany(@PathVariable Long templateId,
+                                     @PathVariable Long companyId,
+                                     @RequestParam(required = false) String name) {
+        return templateService.copyTemplateToCompany(templateId, companyId, name);
+    }
+
     @PutMapping("/{id}")
     public TemplateDTO update(@PathVariable Long id, @RequestBody TemplateDTO dto) {
         return templateService.updateTemplate(id, dto);
