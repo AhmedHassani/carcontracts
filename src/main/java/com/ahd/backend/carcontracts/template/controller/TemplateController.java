@@ -46,6 +46,13 @@ public class TemplateController {
         return templateService.getTemplatesByCompany();
     }
 
+    /** Super admin: every template in the system, with the company that owns it. */
+    @GetMapping("/all")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")
+    public List<com.ahd.backend.carcontracts.template.dto.TemplateAdminListDTO> getAll() {
+        return templateService.getAllTemplates();
+    }
+
     /** Super admin: the templates of any company, to pick a design to copy. */
     @GetMapping("/company/{companyId}")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('SUPER_ADMIN')")

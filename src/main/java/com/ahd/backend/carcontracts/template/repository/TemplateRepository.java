@@ -29,6 +29,17 @@ public interface TemplateRepository extends JpaRepository<Template, Long> {
         order by t.updatedAt desc
     """)
     List<TemplateListDTO> findSummariesByCompanyId(@Param("companyId") Long companyId);
+
+    /** Super admin: every template in the system, with the company that owns it. */
+    @Query("""
+        select new com.ahd.backend.carcontracts.template.dto.TemplateAdminListDTO(
+            t.id, t.name, c.id, c.companyName, size(t.fields), t.createdAt, t.updatedAt
+        )
+        from Template t
+        join t.company c
+        order by c.companyName asc, t.updatedAt desc
+    """)
+    List<com.ahd.backend.carcontracts.template.dto.TemplateAdminListDTO> findAllForAdmin();
     // Optional: if you prefer just the newest one
     Optional<Template> findFirstByCompanyIdOrderByUpdatedAtDesc(long companyId);
  }

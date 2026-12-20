@@ -48,10 +48,22 @@ public class TemplateService {
 
     @Transactional(readOnly = true)
     public TemplateDTO getTemplate(Long id) {
+        // a super admin can open any company's template (their own company scope is 0)
+        if (isSuperAdmin()) {
+            return TemplateMapper.toDTO(templateRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Template not found: " + id)));
+        }
         long companyId = helper.getCurrentCompanyId();
         Template template = templateRepository.findByIdAndCompanyId(id, companyId)
-                .orElseThrow(() -> new RuntimeException("Template not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Template not found: " + id));
         return TemplateMapper.toDTO(template);
+    }
+
+    /** Super admin: every template in the system, grouped by company by the query's ordering. */
+    @Transactional(readOnly = true)
+    public List<com.ahd.backend.carcontracts.template.dto.TemplateAdminListDTO> getAllTemplates() {
+        requireSuperAdmin();
+        return templateRepository.findAllForAdmin();
     }
 
     /**
@@ -141,13 +153,16 @@ public class TemplateService {
         return newKey == null ? null : r2UrlService.getImageUrl(newKey);
     }
 
-    /** Copying between companies is a platform-level action. */
-    private void requireSuperAdmin() {
+    private boolean isSuperAdmin() {
         var auth = org.springframework.security.core.context.SecurityContextHolder
                 .getContext().getAuthentication();
-        boolean isSuperAdmin = auth != null && auth.getAuthorities().stream()
+        return auth != null && auth.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
-        if (!isSuperAdmin) {
+    }
+
+    /** Seeing or copying across companies is a platform-level action. */
+    private void requireSuperAdmin() {
+        if (!isSuperAdmin()) {
             throw new org.springframework.security.access.AccessDeniedException("SUPER_ADMIN only");
         }
     }
