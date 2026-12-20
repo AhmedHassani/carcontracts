@@ -71,6 +71,13 @@ public final class ContractMapper {
         
         // CORRECTED: Fixed the duplicate first name issue
         dto.setFullName(p.getFirstName() + " " + p.getFatherName() + " " + p.getGrandfatherName());
+        // the whole name, skipping any part that was left empty
+        dto.setFullNameComplete(java.util.stream.Stream
+                .of(p.getFirstName(), p.getFatherName(), p.getGrandfatherName(),
+                        p.getFourthName(), p.getSurname())
+                .filter(part -> part != null && !part.isBlank())
+                .map(String::trim)
+                .collect(java.util.stream.Collectors.joining(" ")));
         
         dto.setPhone(p.getPhoneNumber());
         

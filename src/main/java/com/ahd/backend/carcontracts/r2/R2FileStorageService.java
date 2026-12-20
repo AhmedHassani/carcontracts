@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -115,6 +116,47 @@ public class R2FileStorageService implements FileStorageService {
             throw new ResponseStatusException(INTERNAL_SERVER_ERROR, 
                 "Failed to upload file to R2: " + ex.getMessage());
         }
+    }
+
+    /**
+     * Duplicates a stored object and returns the new key, so two records can own their own copy of
+     * a picture instead of pointing at the same file. The copy is made inside the bucket, so the
+     * bytes never travel through this server. Returns null when there is nothing to copy.
+     */
+    public String copy(String keyOrUrl) {
+        String sourceKey = toKey(keyOrUrl);
+        if (sourceKey == null) return null;
+        String ext = getExtension(sourceKey).orElse("");
+        String newKey = UUID.randomUUID() + (ext.isEmpty() ? "" : "." + ext);
+        try {
+            s3.copyObject(CopyObjectRequest.builder()
+                    .sourceBucket(bucket)
+                    .sourceKey(sourceKey)
+                    .destinationBucket(bucket)
+                    .destinationKey(newKey)
+                    .build());
+            return newKey;
+        } catch (S3Exception ex) {
+            log.warn("R2 copy failed for key={} - {}", sourceKey, ex.awsErrorDetails().errorMessage());
+            return null;
+        } catch (Exception ex) {
+            log.warn("R2 copy failed for key={}", sourceKey, ex);
+            return null;
+        }
+    }
+
+    /** The object key, whether a bare key or the stored public URL was given. */
+    private static String toKey(String keyOrUrl) {
+        if (keyOrUrl == null || keyOrUrl.isBlank()) return null;
+        String key = keyOrUrl.trim();
+        if (key.contains("://")) {
+            String path = key.substring(key.indexOf("://") + 3);
+            int slash = path.indexOf('/');
+            key = slash >= 0 ? path.substring(slash + 1) : path;
+            int q = key.indexOf('?');
+            if (q >= 0) key = key.substring(0, q);
+        }
+        return key.isBlank() ? null : key;
     }
 
     @Override

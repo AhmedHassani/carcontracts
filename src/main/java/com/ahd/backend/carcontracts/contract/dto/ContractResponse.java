@@ -35,6 +35,8 @@ public class ContractResponse {
     public static class PersonDTO {
         Long id;
         String fullName;
+        /** Every part of the name: first, father, grandfather, fourth and surname. */
+        String fullNameComplete;
         String phone;
         String firstName;
         String fatherName;

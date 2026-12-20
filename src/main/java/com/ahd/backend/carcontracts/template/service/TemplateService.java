@@ -33,6 +33,7 @@ public class TemplateService {
     private final CompanyRepository companyRepository;
     private final Helper helper;
     private final R2FileStorageService r2FileStorageService;
+    private final com.ahd.backend.carcontracts.r2.R2UrlService r2UrlService;
 
 //    @Transactional
 //    public TemplateDTO saveTemplate(TemplateDTO dto) {
@@ -99,7 +100,16 @@ public class TemplateService {
                 c.setHeight(f.getHeight());
                 c.setValue(f.getValue());
                 c.setKind(f.getKind());
-                c.setSrc(f.getSrc());
+                // give the copy its own picture file, so changing or removing one company's
+                // image can never affect the other's
+                String copiedSrc = copyStoredImage(f.getSrc());
+                c.setSrc(copiedSrc != null ? copiedSrc : f.getSrc());
+                if (copiedSrc != null && copiedSrc.equals(f.getValue())) {
+                    c.setValue(copiedSrc);
+                } else if (isStoredImage(f.getValue())) {
+                    String copiedValue = copyStoredImage(f.getValue());
+                    if (copiedValue != null) c.setValue(copiedValue);
+                }
                 c.setStyleFontSize(f.getStyleFontSize());
                 c.setStyleColor(f.getStyleColor());
                 c.setZIndex(f.getZIndex());
@@ -114,6 +124,21 @@ public class TemplateService {
             }
         }
         return TemplateMapper.toDTO(templateRepository.save(copy));
+    }
+
+    /** True when the text is a link to a file we store (rather than text or a data URI). */
+    private boolean isStoredImage(String value) {
+        return value != null && value.startsWith("http");
+    }
+
+    /**
+     * Duplicates a template picture and returns the new public URL, or null when there is nothing
+     * to copy or the copy failed (the caller then keeps the original link, which still works).
+     */
+    private String copyStoredImage(String url) {
+        if (!isStoredImage(url)) return null;
+        String newKey = r2FileStorageService.copy(url);
+        return newKey == null ? null : r2UrlService.getImageUrl(newKey);
     }
 
     /** Copying between companies is a platform-level action. */
