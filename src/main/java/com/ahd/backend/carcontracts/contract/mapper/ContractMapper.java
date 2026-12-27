@@ -6,6 +6,7 @@ import com.ahd.backend.carcontracts.contract.dto.ContractRequest;
 import com.ahd.backend.carcontracts.contract.dto.ContractResponse;
 import com.ahd.backend.carcontracts.contract.model.Contracts;
 import com.ahd.backend.carcontracts.payment.model.PaymentPlan;
+import com.ahd.backend.carcontracts.util.MoneyWords;
 import com.ahd.backend.carcontracts.person.model.Person;
 import java.time.LocalDate;
 import java.math.BigDecimal;
@@ -16,6 +17,13 @@ public final class ContractMapper {
     private ContractMapper() { }
 
     public static ContractResponse toDetails(Contracts c) {
+        return toDetails(c, null);
+    }
+
+    /** @param currency the owning company's currency, used for the printable amounts */
+    public static ContractResponse toDetails(
+            Contracts c,
+            com.ahd.backend.carcontracts.company.enums.PaymentCompanyType currency) {
         if (c == null) return null;
 
         ContractResponse dto = new ContractResponse();
@@ -26,7 +34,7 @@ public final class ContractMapper {
         dto.setGuarantor(toPersonDTO(c.getGuarantor()));
         dto.setPossessor(toPersonDTO(c.getPossessor()));  // ADD THIS LINE
         dto.setCar(toCarDTO(c.getCar()));
-        dto.setPaymentPlan(toPaymentPlanDTO(c.getPaymentPlan()));
+        dto.setPaymentPlan(toPaymentPlanDTO(c.getPaymentPlan(), currency));
         dto.setTemplateId(c.getTemplateId());
         dto.setContractNumber(c.getContractNumber());  // ADD THIS LINE
         dto.setOnus(c.isOnus());
@@ -126,6 +134,12 @@ public final class ContractMapper {
     }
 
     private static ContractResponse.PaymentPlanDTO toPaymentPlanDTO(PaymentPlan paymentPlan) {
+        return toPaymentPlanDTO(paymentPlan, null);
+    }
+
+    private static ContractResponse.PaymentPlanDTO toPaymentPlanDTO(
+            PaymentPlan paymentPlan,
+            com.ahd.backend.carcontracts.company.enums.PaymentCompanyType currency) {
         if (paymentPlan == null) return null;
 
         ContractResponse.PaymentPlanDTO dto = new ContractResponse.PaymentPlanDTO();
@@ -144,6 +158,15 @@ public final class ContractMapper {
         dto.setRemainingAmount(paymentPlan.getRemainingAmount());
         dto.setTotalAmount(paymentPlan.getTotalAmount());
         dto.setPaidAmount(paid);
+
+        // printable forms: "15,000,000 د.ع" and "خمسة عشر مليون دينار عراقي فقط"
+        dto.setCurrencySymbol(MoneyWords.symbol(currency));
+        dto.setTotalAmountFormatted(MoneyWords.formatted(total, currency));
+        dto.setPaidAmountFormatted(MoneyWords.formatted(paid, currency));
+        dto.setRemainingAmountFormatted(MoneyWords.formatted(remaining, currency));
+        dto.setTotalAmountWords(MoneyWords.inWords(total, currency));
+        dto.setPaidAmountWords(MoneyWords.inWords(paid, currency));
+        dto.setRemainingAmountWords(MoneyWords.inWords(remaining, currency));
         
         return dto;
     }

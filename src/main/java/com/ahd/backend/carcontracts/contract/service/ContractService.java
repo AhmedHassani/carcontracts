@@ -43,6 +43,7 @@ public class ContractService {
     private final NotificationSender notificationSender;
     private final MessageService messageService;
     private final com.ahd.backend.carcontracts.payment.service.PaymentPlanService paymentPlanService;
+    private final com.ahd.backend.carcontracts.company.repository.CompanyRepository companyRepository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @Auditable(operation = "اضافة عقد", captureArgs = true, captureResult = true)
@@ -116,7 +117,7 @@ public class ContractService {
         NotificationContext context = notificationSender.createContractContext("CREATE", contract);
         notificationSender.notifyContractOperation(context);
         
-        return ContractMapper.toDetails(contract);
+        return ContractMapper.toDetails(contract, currencyOfCurrentCompany());
     }
 
     @Transactional(readOnly = true)
@@ -147,7 +148,8 @@ public class ContractService {
 
         spec = ContractSpecification.buildSpecification(enrichedCriteria);
         Page<Contracts> contracts = contractRepo.findAll(spec, pageable);
-        return contracts.map(ContractMapper::toDetails);
+        var currency = currencyOfCurrentCompany();
+        return contracts.map(c -> ContractMapper.toDetails(c, currency));
     }
 
     @Transactional(readOnly = true)
@@ -303,6 +305,17 @@ public class ContractService {
                 authority.equals(a.getAuthority()) || "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
         if (!ok) {
             throw new org.springframework.security.access.AccessDeniedException("Missing " + authority);
+        }
+    }
+
+    /** The currency the company prints its contracts in; defaults to IQD when unknown. */
+    private com.ahd.backend.carcontracts.company.enums.PaymentCompanyType currencyOfCurrentCompany() {
+        try {
+            return companyRepository.findById(getCompanyId())
+                    .map(com.ahd.backend.carcontracts.company.model.Company::getPaymentCompanyType)
+                    .orElse(null);
+        } catch (Exception e) {
+            return null; // a super admin has no company of their own
         }
     }
 

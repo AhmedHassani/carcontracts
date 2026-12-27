@@ -91,6 +91,15 @@ public class ContractResponse {
         List<InstallmentDTO> installments;
         BigDecimal remainingAmount;
 
+        /* The same amounts ready to print: with separators and the currency, and in Arabic words. */
+        String currencySymbol;
+        String totalAmountFormatted;
+        String paidAmountFormatted;
+        String remainingAmountFormatted;
+        String totalAmountWords;
+        String paidAmountWords;
+        String remainingAmountWords;
+
     }
 
     @Getter @Setter
